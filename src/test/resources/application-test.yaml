@@ -1,0 +1,7 @@
+# Test profile, activated for every test by maven-surefire-plugin (pom.xml).
+krikbuzz:
+  jwt:
+    # Test-only secret, never used outside tests. The real one comes from JWT_SECRET on the server.
+    secret: test-only-jwt-secret-not-for-production-0123456789
+  simulator:
+    enabled: false

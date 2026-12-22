@@ -1,3 +1,25 @@
 spring:
   application:
     name: krikbuzz-live
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/krikbuzz}
+    username: ${DB_USER:krikbuzz}
+    password: ${DB_PASS:}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+  web:
+    resources:
+      cache:
+        cachecontrol:
+          no-cache: true
+
+krikbuzz:
+  jwt:
+    secret: ${JWT_SECRET:}
+  simulator:
+    enabled: true
+    interval-ms: 2500
