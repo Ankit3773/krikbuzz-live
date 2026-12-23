@@ -17,7 +17,7 @@ class JwtServiceTest {
 	private static final String SECRET = "unit-test-secret-that-is-long-enough-123";
 
 	private static JwtService at(Instant now, String secret) {
-		return new JwtService(new KrikbuzzProperties(new KrikbuzzProperties.Jwt(secret), null, null),
+		return new JwtService(new KrikbuzzProperties(new KrikbuzzProperties.Jwt(secret), null, null, null),
 				Clock.fixed(now, ZoneOffset.UTC));
 	}
 

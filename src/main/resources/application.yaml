@@ -25,3 +25,15 @@ krikbuzz:
     interval-ms: 2500
   hub:
     ring-size: 1000
+  ai:
+    gemini:
+      base-url: https://generativelanguage.googleapis.com/v1beta/openai
+      api-key: ${GEMINI_API_KEY:}
+      commentary-model: ${LLM_COMMENTARY_MODEL:}
+      general-model: ${LLM_GENERAL_MODEL:}
+      reasoning-effort: minimal
+      daily-budget: 450
+    groq:
+      base-url: https://api.groq.com/openai/v1
+      api-key: ${GROQ_API_KEY:}
+      model: ${GROQ_MODEL:}

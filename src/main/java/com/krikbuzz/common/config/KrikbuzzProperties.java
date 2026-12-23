@@ -7,7 +7,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * Values come from the YAML files and, for secrets, from environment variables.
  */
 @ConfigurationProperties(prefix = "krikbuzz")
-public record KrikbuzzProperties(Jwt jwt, Simulator simulator, Hub hub) {
+public record KrikbuzzProperties(Jwt jwt, Simulator simulator, Hub hub, Ai ai) {
 
 	/** JWT signing secret, read from JWT_SECRET. Validated when auth is added on Day 3. */
 	public record Jwt(String secret) {
@@ -19,6 +19,20 @@ public record KrikbuzzProperties(Jwt jwt, Simulator simulator, Hub hub) {
 
 	/** How many recent balls each match hub keeps in memory for fast replay. */
 	public record Hub(int ringSize) {
+	}
+
+	/** LLM providers. Keys and model IDs come only from environment variables; blank means "not configured". */
+	public record Ai(Gemini gemini, Groq groq) {
+
+		/** Gemini's OpenAI-compatible endpoint; separate models (and so separate daily quotas) for commentary and the rest. */
+		public record Gemini(String baseUrl, String apiKey, String commentaryModel, String generalModel,
+				String reasoningEffort, int dailyBudget) {
+		}
+
+		/** Fallback provider, used when Gemini fails, times out or is over budget. */
+		public record Groq(String baseUrl, String apiKey, String model) {
+		}
+
 	}
 
 }

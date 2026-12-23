@@ -25,7 +25,7 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Full app on a random port with real Postgres; each test starts from "demo, no balls, no predictions". */
-@Import(TestcontainersConfiguration.class)
+@Import({ TestcontainersConfiguration.class, FakeLlmConfig.class })
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 public abstract class LiveMatchTestBase {
 
@@ -44,10 +44,15 @@ public abstract class LiveMatchTestBase {
 	@Autowired
 	protected JsonMapper json;
 
+	/** Scripted LLM (no network). Reset before every test: by default every job is "unavailable". */
+	@Autowired
+	protected FakeLlmClient llm;
+
 	protected final HttpClient http = HttpClient.newHttpClient();
 
 	@BeforeEach
 	protected void freshMatch() throws Exception {
+		llm.reset();
 		DemoMatchReset.reset(jdbc);
 		runner.rebuild();
 		hubs.reload();

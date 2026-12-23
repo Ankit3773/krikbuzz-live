@@ -1,0 +1,75 @@
+# Chat blocklist: one word or phrase per line, matched as whole words, any case.
+# Matching also catches repeated letters, digits/symbols for letters and * for a letter.
+# Banter about teams and players is fine; this list is for abuse. Review and extend it.
+# Left out on purpose: "bc" (clashes with "BC Lara") and "go die" (clashes with "let's go, die-hard fans").
+
+# English
+fuck
+fucker
+fuckers
+fucking
+fucked
+motherfucker
+motherfuckers
+shit
+shitty
+bullshit
+bitch
+bitches
+bastard
+bastards
+asshole
+assholes
+dickhead
+cunt
+cunts
+slut
+whore
+wanker
+retard
+retarded
+faggot
+fag
+nigger
+nigga
+kys
+kill yourself
+
+# Hindi / Hinglish (Latin script)
+madarchod
+maderchod
+mc
+behenchod
+bhenchod
+benchod
+bsdk
+bhosdike
+bhosdiwale
+bhosda
+chutiya
+chutiye
+chutia
+chut
+gandu
+gaandu
+gaand
+harami
+haramkhor
+haramzada
+kamina
+kamine
+kutte
+kutiya
+randi
+randwa
+lauda
+lavda
+lavde
+lode
+lodu
+jhatu
+jhaatu
+saala kutta
+teri maa
+teri maa ki
+maa ki aankh

@@ -46,6 +46,21 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 		return problem(HttpStatus.UNAUTHORIZED, e.getMessage());
 	}
 
+	@ExceptionHandler(UnprocessableException.class)
+	ResponseEntity<ProblemDetail> unprocessable(UnprocessableException e) {
+		return problem(HttpStatus.valueOf(422), e.getMessage());
+	}
+
+	/** 429 with Retry-After (seconds), so clients know exactly when to try again. */
+	@ExceptionHandler(TooManyRequestsException.class)
+	ResponseEntity<ProblemDetail> tooMany(TooManyRequestsException e) {
+		ProblemDetail body = ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, e.getMessage());
+		body.setProperty("retryAfterSeconds", e.retryAfterSeconds());
+		return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+			.header(HttpHeaders.RETRY_AFTER, String.valueOf(e.retryAfterSeconds()))
+			.body(body);
+	}
+
 	/** Anything unexpected: a generic 500, with the details only in the server log. */
 	@ExceptionHandler(Exception.class)
 	ResponseEntity<ProblemDetail> unexpected(Exception e) {
