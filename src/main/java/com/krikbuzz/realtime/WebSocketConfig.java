@@ -5,15 +5,22 @@ import org.springframework.web.socket.config.annotation.EnableWebSocket;
 import org.springframework.web.socket.config.annotation.WebSocketConfigurer;
 import org.springframework.web.socket.config.annotation.WebSocketHandlerRegistry;
 
-/** Registers the plain (no STOMP, no SockJS) WebSocket endpoint at /ws, open to any origin. */
+/** Plain WebSocket (no STOMP, no SockJS) at /ws, open to any origin and without login, as the contract needs. */
 @Configuration
 @EnableWebSocket
 public class WebSocketConfig implements WebSocketConfigurer {
 
+	private final MatchHubRegistry hubs;
+
+	public WebSocketConfig(MatchHubRegistry hubs) {
+		this.hubs = hubs;
+	}
+
 	@Override
 	public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
-		// TEMPORARY handler until Day 2 (MatchSocketHandler).
-		registry.addHandler(new EchoHandler(), "/ws").setAllowedOriginPatterns("*");
+		registry.addHandler(new MatchSocketHandler(hubs), "/ws")
+			.addInterceptors(new MatchHandshakeInterceptor(hubs))
+			.setAllowedOriginPatterns("*");
 	}
 
 }

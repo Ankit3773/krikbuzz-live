@@ -23,3 +23,5 @@ krikbuzz:
   simulator:
     enabled: true
     interval-ms: 2500
+  hub:
+    ring-size: 1000
