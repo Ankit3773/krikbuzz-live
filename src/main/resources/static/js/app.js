@@ -1,4 +1,7 @@
-// Minimal live page (Day 2). Split into modules on Day 5. All text goes in with textContent, never innerHTML.
+// Live page: score, feed, predictions, leaderboard. All text goes in with textContent, never innerHTML.
+import { initAuth } from './auth.js';
+import { initPredict, loadLeaderboard, predictOnBall, showLeaderboard } from './predict.js';
+
 const MATCH_ID = 'demo';
 const FEED_SIZE = 60;
 
@@ -14,6 +17,7 @@ async function start() {
     if (!match) throw new Error('demo match missing');
     teams = { a: match.teamA, b: match.teamB };
     el('title').textContent = match.title;
+    initPredict(match.cycle);
 
     const since = Math.max(0, match.lastSeq - FEED_SIZE);
     const history = await getJson(`/api/matches/${MATCH_ID}/balls?since=${since}`);
@@ -31,10 +35,14 @@ async function start() {
 function connect() {
   const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
   const socket = new WebSocket(`${scheme}://${location.host}/ws?matchId=${MATCH_ID}&since=${lastSeq}`);
-  socket.onopen = () => setStatus('');
+  socket.onopen = () => {
+    setStatus('');
+    loadLeaderboard(); // pushes aren't replayed, so fetch it fresh after every (re)connect
+  };
   socket.onmessage = (event) => {
     const message = JSON.parse(event.data);
     if (message.type === 'ball') onBall(message);
+    else if (message.type === 'leaderboard') showLeaderboard(message.leaderboard);
   };
   socket.onclose = () => {
     setStatus('Reconnecting…');
@@ -48,6 +56,7 @@ function onBall(ball) {
   el('feed-empty').hidden = true;
   showScore(ball);
   addToFeed(ball);
+  predictOnBall(ball);
 }
 
 function showScore(ball) {
@@ -107,4 +116,5 @@ async function getJson(path) {
   return response.json();
 }
 
+initAuth();
 start();

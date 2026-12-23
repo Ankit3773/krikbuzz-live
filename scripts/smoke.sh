@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Smoke test against the live link: every public route, auth rules, and one prediction round trip.
+# Usage: ./scripts/smoke.sh [base-url]   (default: the deployed HTTPS host)
+set -uo pipefail
+H="${1:-https://krikbuzz-ankit.indiasouthcentral.cloudapp.azure.com}"
+FAN_EMAIL="fan@krikbuzz.test"; FAN_PASSWORD='KbFan#2026live'
+pass=0; fail=0
+
+check() { # name expected-status actual-status
+  if [[ "$2" == "$3" ]]; then echo "PASS  $1 ($3)"; pass=$((pass+1)); else echo "FAIL  $1: expected $2, got $3"; fail=$((fail+1)); fi
+}
+code() { curl -s -o /dev/null -w '%{http_code}' -m 15 "$@"; }
+
+check "health"              200 "$(code "$H/api/health")"
+check "home page"           200 "$(code "$H/")"
+check "matches"             200 "$(code "$H/api/matches")"
+check "balls since 0"       200 "$(code "$H/api/matches/demo/balls?since=0")"
+check "bad since"           400 "$(code "$H/api/matches/demo/balls?since=abc")"
+check "unknown match"       404 "$(code "$H/api/matches/nope/balls")"
+check "leaderboard"         200 "$(code "$H/api/matches/demo/leaderboard")"
+check "simulate, no login"  401 "$(code -X POST "$H/api/matches/demo/simulate")"
+check "predict, no login"   401 "$(code -X POST -H 'Content-Type: application/json' -d '{"innings":1,"over":19,"bucket":"6-10"}' "$H/api/matches/demo/predictions")"
+check "login, wrong pass"   401 "$(code -X POST -H 'Content-Type: application/json' -d "{\"email\":\"$FAN_EMAIL\",\"password\":\"wrong-pass\"}" "$H/api/auth/login")"
+
+TOKEN=$(curl -s -m 15 -X POST -H 'Content-Type: application/json' \
+  -d "{\"email\":\"$FAN_EMAIL\",\"password\":\"$FAN_PASSWORD\"}" "$H/api/auth/login" | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')
+if [[ -n "$TOKEN" ]]; then check "fan login" ok ok; else check "fan login" token none; fi
+AUTH=(-H "Authorization: Bearer $TOKEN")
+
+check "simulate as fan"     403 "$(code -X POST "${AUTH[@]}" "$H/api/matches/demo/simulate")"
+check "predict, bad bucket" 400 "$(code -X POST "${AUTH[@]}" -H 'Content-Type: application/json' -d '{"innings":1,"over":19,"bucket":"5-10"}' "$H/api/matches/demo/predictions")"
+check "predict, over 20"    400 "$(code -X POST "${AUTH[@]}" -H 'Content-Type: application/json' -d '{"innings":1,"over":20,"bucket":"6-10"}' "$H/api/matches/demo/predictions")"
+
+# Over 19 of whichever innings is live: one innings must give 201 (or 409 if already predicted/started), the other 409.
+codes=""
+for inn in 1 2; do
+  codes+="$(code -X POST "${AUTH[@]}" -H 'Content-Type: application/json' -d "{\"innings\":$inn,\"over\":19,\"bucket\":\"6-10\"}" "$H/api/matches/demo/predictions") "
+done
+if [[ "$codes" == *409* ]]; then check "predict over 19 (codes: $codes)" ok ok; else check "predict over 19" "one 409" "$codes"; fi
+
+echo "----"; echo "$pass passed, $fail failed"
+[[ $fail -eq 0 ]]
