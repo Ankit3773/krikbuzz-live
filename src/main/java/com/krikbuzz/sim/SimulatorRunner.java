@@ -15,6 +15,7 @@ import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
+import com.krikbuzz.ai.CommentaryService;
 import com.krikbuzz.common.config.KrikbuzzProperties;
 import com.krikbuzz.match.Ball;
 import com.krikbuzz.match.BallDto;
@@ -55,16 +56,20 @@ public class SimulatorRunner {
 
 	private final LeaderboardPublisher leaderboard;
 
+	private final CommentaryService commentary;
+
 	private MatchEngine engine;
 
 	public SimulatorRunner(BallService ballService, MatchRepository matches, BallRepository balls,
-			BallPublisher publisher, KrikbuzzProperties props, LeaderboardPublisher leaderboard) {
+			BallPublisher publisher, KrikbuzzProperties props, LeaderboardPublisher leaderboard,
+			CommentaryService commentary) {
 		this.ballService = ballService;
 		this.matches = matches;
 		this.balls = balls;
 		this.publisher = publisher;
 		this.props = props;
 		this.leaderboard = leaderboard;
+		this.commentary = commentary;
 	}
 
 	/** On startup: rebuild the match from the database, then start the schedule (unless disabled, as in tests). */
@@ -115,12 +120,17 @@ public class SimulatorRunner {
 	}
 
 	private BallDto bowlOne() {
+		// Commentary for the over about to be bowled (no-op if already asked); after this ball, for the next over.
+		commentary.requestIfNeeded(MATCH_ID, engine.currentOverPlan());
 		PlannedDelivery d = engine.nextDelivery();
 		BallDto ball = ballService.bowlNext(MATCH_ID, d); // commits before returning
 		publisher.publish(ball);
 		if (d.result().overComplete() || d.result().inningsComplete()) {
 			// Points were saved in the same commit as this ball; push only if someone predicted this over.
 			leaderboard.overScored(MATCH_ID, d.cycle(), d.innings(), d.result().overIndex());
+		}
+		if (engine.atOverStart()) {
+			commentary.requestIfNeeded(MATCH_ID, engine.currentOverPlan()); // ~1 ball's head start on the LLM
 		}
 		return ball;
 	}
@@ -134,6 +144,7 @@ public class SimulatorRunner {
 		MatchEngine fresh = new MatchEngine(RandomGenerator.of("L64X128MixRandom"));
 		fresh.rebuild(match.getCycle(), played);
 		engine = fresh;
+		commentary.reset(); // lines written for the old engine's plan no longer match
 		log.info("Match rebuilt: cycle {}, {} balls replayed", match.getCycle(), played.size());
 	}
 

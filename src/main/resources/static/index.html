@@ -48,6 +48,29 @@
       <p id="lb-empty" class="empty">No points yet. Predict an over to get on the board.</p>
     </section>
 
+    <section class="card" aria-labelledby="ask-heading">
+      <h2 id="ask-heading">Ask the match</h2>
+      <form id="ask-form" class="row-form">
+        <label for="ask-input" class="visually-hidden">Your question about this match</label>
+        <input id="ask-input" maxlength="300" placeholder="e.g. Who is the top scorer?" autocomplete="off">
+        <button type="submit" id="ask-send">Ask</button>
+      </form>
+      <p id="ask-answer" class="answer" aria-live="polite"></p>
+      <p class="hint">Answers come only from this match's data. Anything else gets a polite refusal.</p>
+    </section>
+
+    <section class="card" aria-labelledby="chat-heading">
+      <h2 id="chat-heading">Fan chat</h2>
+      <ul id="chat-list" class="chat-list" aria-live="polite"></ul>
+      <p id="chat-empty" class="empty">No messages yet.</p>
+      <form id="chat-form" class="row-form">
+        <label for="chat-input" class="visually-hidden">Chat message</label>
+        <input id="chat-input" maxlength="280" placeholder="Say something about the match" autocomplete="off">
+        <button type="submit" id="chat-send">Send</button>
+      </form>
+      <p class="meta"><span id="chat-count"></span> <span id="chat-status" role="status"></span></p>
+    </section>
+
     <section class="card" aria-labelledby="feed-heading">
       <h2 id="feed-heading">Ball by ball</h2>
       <ol id="feed" class="feed"></ol>

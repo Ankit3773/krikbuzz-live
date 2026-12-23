@@ -38,5 +38,13 @@ for inn in 1 2; do
 done
 if [[ "$codes" == *409* ]]; then check "predict over 19 (codes: $codes)" ok ok; else check "predict over 19" "one 409" "$codes"; fi
 
+# Chat and Ask (Day 4). One visible chat message from the test fan; the blocked one is never shown.
+check "chat as fan"         201 "$(code -X POST "${AUTH[@]}" -H 'Content-Type: application/json' -d '{"text":"Smoke check: chat is working."}' "$H/api/matches/demo/chat")"
+check "chat, blocked word"  422 "$(code -X POST "${AUTH[@]}" -H 'Content-Type: application/json' -d '{"text":"umpire is a chutiya"}' "$H/api/matches/demo/chat")"
+check "chat, no login"      401 "$(code -X POST -H 'Content-Type: application/json' -d '{"text":"hi"}' "$H/api/matches/demo/chat")"
+check "chat history"        200 "$(code "$H/api/matches/demo/chat?limit=5")"
+check "ask, no login"       200 "$(code -X POST -H 'Content-Type: application/json' -d '{"question":"What is the score?"}' "$H/api/matches/demo/ask")"
+check "ask, empty question" 400 "$(code -X POST -H 'Content-Type: application/json' -d '{"question":"  "}' "$H/api/matches/demo/ask")"
+
 echo "----"; echo "$pass passed, $fail failed"
 [[ $fail -eq 0 ]]

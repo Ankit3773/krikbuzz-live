@@ -1,5 +1,7 @@
 // Live page: score, feed, predictions, leaderboard. All text goes in with textContent, never innerHTML.
+import { initAsk } from './ask.js';
 import { initAuth } from './auth.js';
+import { initChat, loadChat, onChat } from './chat.js';
 import { initPredict, loadLeaderboard, predictOnBall, showLeaderboard } from './predict.js';
 
 const MATCH_ID = 'demo';
@@ -18,6 +20,8 @@ async function start() {
     teams = { a: match.teamA, b: match.teamB };
     el('title').textContent = match.title;
     initPredict(match.cycle);
+    initChat();
+    initAsk();
 
     const since = Math.max(0, match.lastSeq - FEED_SIZE);
     const history = await getJson(`/api/matches/${MATCH_ID}/balls?since=${since}`);
@@ -37,12 +41,15 @@ function connect() {
   const socket = new WebSocket(`${scheme}://${location.host}/ws?matchId=${MATCH_ID}&since=${lastSeq}`);
   socket.onopen = () => {
     setStatus('');
-    loadLeaderboard(); // pushes aren't replayed, so fetch it fresh after every (re)connect
+    loadLeaderboard(); // pushes aren't replayed, so fetch the leaderboard and chat fresh after every (re)connect
+    loadChat();
   };
   socket.onmessage = (event) => {
     const message = JSON.parse(event.data);
     if (message.type === 'ball') onBall(message);
     else if (message.type === 'leaderboard') showLeaderboard(message.leaderboard);
+    else if (message.type === 'chat') onChat(message);
+    else if (message.type === 'commentary') onCommentary(message);
   };
   socket.onclose = () => {
     setStatus('Reconnecting…');
@@ -91,10 +98,28 @@ function addToFeed(ball) {
   commentary.className = 'commentary';
   commentary.textContent = ball.commentary ?? '';
 
+  item.dataset.seq = String(ball.seq);
   item.append(head, commentary);
+  if (ball.commentarySource === 'AI') item.append(aiBadge());
   const feed = el('feed');
   feed.prepend(item);
   while (feed.children.length > FEED_SIZE) feed.lastElementChild.remove();
+}
+
+/** An AI line that arrived after its ball: replace the template text in place. */
+function onCommentary(message) {
+  const item = el('feed').querySelector(`li[data-seq="${message.seq}"]`);
+  if (!item) return; // already scrolled out of the feed
+  item.querySelector('.commentary').textContent = message.text;
+  if (message.source === 'AI' && !item.querySelector('.ai-badge')) item.append(aiBadge());
+}
+
+function aiBadge() {
+  const badge = document.createElement('span');
+  badge.className = 'ai-badge';
+  badge.textContent = 'AI';
+  badge.title = 'Commentary written by AI from this ball\'s data';
+  return badge;
 }
 
 function outcomeLabel(ball) {

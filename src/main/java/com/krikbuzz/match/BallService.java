@@ -1,6 +1,7 @@
 package com.krikbuzz.match;
 
 import java.time.Clock;
+import java.util.Optional;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -8,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.krikbuzz.match.score.ApplyResult;
 import com.krikbuzz.match.score.ExtraType;
 import com.krikbuzz.match.score.InningsState;
+import com.krikbuzz.ai.CommentaryStore;
 import com.krikbuzz.prediction.PredictionScoring;
 import com.krikbuzz.sim.PlannedDelivery;
 
@@ -23,11 +25,15 @@ public class BallService {
 
 	private final PredictionScoring scoring;
 
-	public BallService(MatchRepository matches, BallRepository balls, Clock clock, PredictionScoring scoring) {
+	private final CommentaryStore commentary;
+
+	public BallService(MatchRepository matches, BallRepository balls, Clock clock, PredictionScoring scoring,
+			CommentaryStore commentary) {
 		this.matches = matches;
 		this.balls = balls;
 		this.clock = clock;
 		this.scoring = scoring;
+		this.commentary = commentary;
 	}
 
 	/**
@@ -69,8 +75,10 @@ public class BallService {
 		ball.setTeamWickets((short) after.wickets());
 		ball.setLegalBalls((short) after.legalBalls());
 		ball.setTarget(after.target());
-		ball.setCommentary(TemplateCommentary.line(d.delivery(), d.batter(), d.bowler(), seq));
-		ball.setCommentarySource("TEMPLATE");
+		// AI line if it's already written for this delivery, else a template line (an AI line may replace it later).
+		Optional<String> aiLine = commentary.claim(CommentaryStore.key(d), seq);
+		ball.setCommentary(aiLine.orElseGet(() -> TemplateCommentary.line(d.delivery(), d.batter(), d.bowler(), seq)));
+		ball.setCommentarySource(aiLine.isPresent() ? "AI" : "TEMPLATE");
 		ball.setCreatedAt(clock.instant());
 
 		balls.save(ball);
