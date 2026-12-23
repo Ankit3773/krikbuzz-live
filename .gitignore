@@ -37,3 +37,6 @@ build/
 *.env
 !.env.example
 .DS_Store
+
+### Node (scripts/) ###
+node_modules/

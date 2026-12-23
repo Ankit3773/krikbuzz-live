@@ -1,0 +1,9 @@
+{
+  "name": "krikbuzz-scripts",
+  "private": true,
+  "type": "module",
+  "description": "Live checks for Krikbuzz Live (load test).",
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}
