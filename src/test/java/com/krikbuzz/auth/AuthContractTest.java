@@ -3,7 +3,6 @@ package com.krikbuzz.auth;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.net.URI;
-import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.Map;
@@ -22,18 +21,6 @@ class AuthContractTest extends LiveMatchTestBase {
 	static final String ADMIN_PASSWORD = "KbAdmin#2026live";
 	static final String FAN_EMAIL = "fan@krikbuzz.test";
 	static final String FAN_PASSWORD = "KbFan#2026live";
-
-	private final HttpClient http = HttpClient.newHttpClient();
-
-	private HttpResponse<String> post(String path, String body, String token) throws Exception {
-		HttpRequest.Builder b = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
-			.header("Content-Type", "application/json")
-			.POST(HttpRequest.BodyPublishers.ofString(body));
-		if (token != null) {
-			b.header("Authorization", "Bearer " + token);
-		}
-		return http.send(b.build(), HttpResponse.BodyHandlers.ofString());
-	}
 
 	private Map<String, Object> body(HttpResponse<String> r) {
 		return json.readValue(r.body(), new TypeReference<Map<String, Object>>() {

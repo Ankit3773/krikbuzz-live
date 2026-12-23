@@ -55,6 +55,21 @@ public final class TestSocket implements AutoCloseable {
 		return out;
 	}
 
+	/** Skips messages until one contains the given text; fails if none does within the timeout. */
+	public String awaitMessageContaining(String text, Duration timeout) throws InterruptedException {
+		long deadline = System.nanoTime() + timeout.toNanos();
+		while (true) {
+			long left = deadline - System.nanoTime();
+			Received r = left > 0 ? inbox.poll(left, TimeUnit.NANOSECONDS) : null;
+			if (r == null) {
+				throw new AssertionError("No message containing " + text);
+			}
+			if (r.text().contains(text)) {
+				return r.text();
+			}
+		}
+	}
+
 	/** True if nothing else arrives within the given time. */
 	public boolean quietFor(Duration d) throws InterruptedException {
 		return inbox.poll(d.toMillis(), TimeUnit.MILLISECONDS) == null;

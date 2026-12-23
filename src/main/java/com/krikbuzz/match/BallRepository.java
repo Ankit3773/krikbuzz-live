@@ -20,6 +20,9 @@ public interface BallRepository extends JpaRepository<Ball, Long> {
 	List<Ball> findByMatchIdAndCycleAndInningsAndOverNoOrderBySeqAsc(String matchId, int cycle, short innings,
 			short overNo);
 
+	/** Has this over already started? (Predictions for it are then locked.) */
+	boolean existsByMatchIdAndCycleAndInningsAndOverNo(String matchId, int cycle, short innings, short overNo);
+
 	/** The latest ball (current score and innings). */
 	Optional<Ball> findTopByMatchIdOrderBySeqDesc(String matchId);
 

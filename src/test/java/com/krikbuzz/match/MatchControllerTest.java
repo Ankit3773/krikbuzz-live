@@ -2,9 +2,6 @@ package com.krikbuzz.match;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.List;
 import java.util.Map;
@@ -17,12 +14,6 @@ import tools.jackson.core.type.TypeReference;
 
 /** Read endpoints over real HTTP. */
 class MatchControllerTest extends LiveMatchTestBase {
-
-	private HttpResponse<String> get(String path) throws Exception {
-		return HttpClient.newHttpClient()
-			.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).GET().build(),
-					HttpResponse.BodyHandlers.ofString());
-	}
 
 	@Test
 	void matchesListsDemo() throws Exception {

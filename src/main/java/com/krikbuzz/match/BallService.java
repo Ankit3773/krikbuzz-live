@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.krikbuzz.match.score.ApplyResult;
 import com.krikbuzz.match.score.ExtraType;
 import com.krikbuzz.match.score.InningsState;
+import com.krikbuzz.prediction.PredictionScoring;
 import com.krikbuzz.sim.PlannedDelivery;
 
 /** Stores one delivery: the only place a seq is ever assigned. */
@@ -20,10 +21,13 @@ public class BallService {
 
 	private final Clock clock;
 
-	public BallService(MatchRepository matches, BallRepository balls, Clock clock) {
+	private final PredictionScoring scoring;
+
+	public BallService(MatchRepository matches, BallRepository balls, Clock clock, PredictionScoring scoring) {
 		this.matches = matches;
 		this.balls = balls;
 		this.clock = clock;
+		this.scoring = scoring;
 	}
 
 	/**
@@ -71,6 +75,11 @@ public class BallService {
 
 		balls.save(ball);
 		match.setLastSeq(seq);
+
+		// Over (or innings) just ended: score its predictions in this same transaction, under the same lock.
+		if (r.overComplete() || r.inningsComplete()) {
+			scoring.scoreOver(matchId, d.cycle(), (short) d.innings(), (short) r.overIndex());
+		}
 		return BallDto.from(ball);
 	}
 

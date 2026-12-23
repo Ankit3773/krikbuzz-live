@@ -23,6 +23,7 @@ import com.krikbuzz.match.BallService;
 import com.krikbuzz.match.Match;
 import com.krikbuzz.match.MatchRepository;
 import com.krikbuzz.match.score.ExtraType;
+import com.krikbuzz.prediction.LeaderboardPublisher;
 
 /**
  * Bowls the demo match: ONE thread, one ball every krikbuzz.simulator.interval-ms. Everything that
@@ -52,15 +53,18 @@ public class SimulatorRunner {
 
 	private final KrikbuzzProperties props;
 
+	private final LeaderboardPublisher leaderboard;
+
 	private MatchEngine engine;
 
 	public SimulatorRunner(BallService ballService, MatchRepository matches, BallRepository balls,
-			BallPublisher publisher, KrikbuzzProperties props) {
+			BallPublisher publisher, KrikbuzzProperties props, LeaderboardPublisher leaderboard) {
 		this.ballService = ballService;
 		this.matches = matches;
 		this.balls = balls;
 		this.publisher = publisher;
 		this.props = props;
+		this.leaderboard = leaderboard;
 	}
 
 	/** On startup: rebuild the match from the database, then start the schedule (unless disabled, as in tests). */
@@ -114,6 +118,9 @@ public class SimulatorRunner {
 		PlannedDelivery d = engine.nextDelivery();
 		BallDto ball = ballService.bowlNext(MATCH_ID, d); // commits before returning
 		publisher.publish(ball);
+		if (d.result().overComplete() || d.result().inningsComplete()) {
+			leaderboard.overScored(MATCH_ID); // points were saved in the same commit as this ball
+		}
 		return ball;
 	}
 
