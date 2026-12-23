@@ -20,7 +20,9 @@ check "unknown match"       404 "$(code "$H/api/matches/nope/balls")"
 check "leaderboard"         200 "$(code "$H/api/matches/demo/leaderboard")"
 check "simulate, no login"  401 "$(code -X POST "$H/api/matches/demo/simulate")"
 check "predict, no login"   401 "$(code -X POST -H 'Content-Type: application/json' -d '{"innings":1,"over":19,"bucket":"6-10"}' "$H/api/matches/demo/predictions")"
-check "login, wrong pass"   401 "$(code -X POST -H 'Content-Type: application/json' -d "{\"email\":\"$FAN_EMAIL\",\"password\":\"wrong-pass\"}" "$H/api/auth/login")"
+# The body is built in a variable first: macOS's bash 3.2 brace-expands {"a":..,"b":..} inside "$( ... "..." )" and breaks the JSON.
+WRONG_LOGIN="{\"email\":\"$FAN_EMAIL\",\"password\":\"wrong-pass\"}"
+check "login, wrong pass"   401 "$(code -X POST -H 'Content-Type: application/json' -d "$WRONG_LOGIN" "$H/api/auth/login")"
 
 TOKEN=$(curl -s -m 15 -X POST -H 'Content-Type: application/json' \
   -d "{\"email\":\"$FAN_EMAIL\",\"password\":\"$FAN_PASSWORD\"}" "$H/api/auth/login" | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')
@@ -34,9 +36,13 @@ check "predict, over 20"    400 "$(code -X POST "${AUTH[@]}" -H 'Content-Type: a
 # Over 19 of whichever innings is live: one innings must give 201 (or 409 if already predicted/started), the other 409.
 codes=""
 for inn in 1 2; do
-  codes+="$(code -X POST "${AUTH[@]}" -H 'Content-Type: application/json' -d "{\"innings\":$inn,\"over\":19,\"bucket\":\"6-10\"}" "$H/api/matches/demo/predictions") "
+  PICK="{\"innings\":$inn,\"over\":19,\"bucket\":\"6-10\"}"
+  codes+="$(code -X POST "${AUTH[@]}" -H 'Content-Type: application/json' -d "$PICK" "$H/api/matches/demo/predictions") "
 done
-if [[ "$codes" == *409* ]]; then check "predict over 19 (codes: $codes)" ok ok; else check "predict over 19" "one 409" "$codes"; fi
+case "$codes" in
+  "201 409 "|"409 201 "|"409 409 ") check "predict over 19 (codes: $codes)" ok ok ;;
+  *) check "predict over 19" "201+409 or 409+409" "$codes" ;;
+esac
 
 # Chat and Ask (Day 4). One visible chat message from the test fan; the blocked one is never shown.
 check "chat as fan"         201 "$(code -X POST "${AUTH[@]}" -H 'Content-Type: application/json' -d '{"text":"Smoke check: chat is working."}' "$H/api/matches/demo/chat")"
