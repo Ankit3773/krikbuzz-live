@@ -18,13 +18,22 @@ public class LeaderboardPublisher {
 
 	private final JsonMapper json;
 
-	public LeaderboardPublisher(LeaderboardService leaderboard, MatchHubRegistry hubs, JsonMapper json) {
+	private final PredictionRepository predictions;
+
+	public LeaderboardPublisher(LeaderboardService leaderboard, MatchHubRegistry hubs, JsonMapper json,
+			PredictionRepository predictions) {
 		this.leaderboard = leaderboard;
 		this.hubs = hubs;
 		this.json = json;
+		this.predictions = predictions;
 	}
 
-	public void overScored(String matchId) {
+	/** Pushes only if this over had scored predictions: otherwise no total changed. */
+	public void overScored(String matchId, int cycle, int innings, int overNo) {
+		if (!predictions.existsByMatchIdAndCycleAndInningsAndOverNoAndPointsIsNotNull(matchId, cycle, (short) innings,
+				(short) overNo)) {
+			return;
+		}
 		hubs.hub(matchId).ifPresent((hub) -> hub.sendToAll(
 				json.writeValueAsString(Map.of("type", "leaderboard", "leaderboard", leaderboard.top20(matchId)))));
 	}

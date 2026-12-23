@@ -119,7 +119,8 @@ public class SimulatorRunner {
 		BallDto ball = ballService.bowlNext(MATCH_ID, d); // commits before returning
 		publisher.publish(ball);
 		if (d.result().overComplete() || d.result().inningsComplete()) {
-			leaderboard.overScored(MATCH_ID); // points were saved in the same commit as this ball
+			// Points were saved in the same commit as this ball; push only if someone predicted this over.
+			leaderboard.overScored(MATCH_ID, d.cycle(), d.innings(), d.result().overIndex());
 		}
 		return ball;
 	}
