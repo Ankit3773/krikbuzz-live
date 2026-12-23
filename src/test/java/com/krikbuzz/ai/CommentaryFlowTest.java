@@ -92,6 +92,12 @@ class CommentaryFlowTest extends LiveMatchTestBase {
 			assertThat(pushed).contains("\"seq\":1").contains("Late but lovely.").contains("\"source\":\"AI\"");
 			awaitSource(1, "AI");
 		}
+		// A fan who connects later and replays from the hub's ring sees the AI line, not the old template.
+		try (TestSocket late = TestSocket.connect(port, "matchId=demo&since=0")) {
+			var replayed = ball(late.take(1, Duration.ofSeconds(5)).get(0));
+			assertThat(replayed.commentary()).isEqualTo("Late but lovely.");
+			assertThat(replayed.commentarySource()).isEqualTo("AI");
+		}
 	}
 
 	@Test

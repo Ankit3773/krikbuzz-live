@@ -5,3 +5,6 @@ krikbuzz:
     secret: test-only-jwt-secret-not-for-production-0123456789
   simulator:
     enabled: false
+  auth:
+    # Tests sign up many fans from 127.0.0.1; AuthRateLimitTest lowers this on purpose.
+    attempts-per-minute: 100000

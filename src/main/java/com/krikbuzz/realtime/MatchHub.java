@@ -116,6 +116,26 @@ public class MatchHub {
 		}
 	}
 
+	/**
+	 * A late AI line for an already-published ball: swap it into the ring (so replays show it too) and tell
+	 * everyone, under the same lock as publish/connect.
+	 */
+	public void updateCommentary(long seq, String text, String source, String message) {
+		lock.lock();
+		try {
+			ArrayDeque<BallDto> updated = new ArrayDeque<>(ring.size());
+			for (BallDto b : ring) {
+				updated.addLast(b.seq() == seq ? b.withCommentary(text, source) : b);
+			}
+			ring.clear();
+			ring.addAll(updated);
+			sessions.values().forEach((s) -> send(s, message));
+		}
+		finally {
+			lock.unlock();
+		}
+	}
+
 	public int subscriberCount() {
 		return sessions.size();
 	}

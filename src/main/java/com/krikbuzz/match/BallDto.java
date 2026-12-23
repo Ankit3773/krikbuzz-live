@@ -24,4 +24,10 @@ public record BallDto(String type, long seq, String matchId, int cycle, int inni
 				b.getCreatedAt());
 	}
 
+	/** The same ball with different commentary (an AI line that replaced the template). */
+	public BallDto withCommentary(String text, String source) {
+		return new BallDto(type, seq, matchId, cycle, innings, over, ballInOver, legal, batter, bowler, runs, extras,
+				extraType, wicket, wicketKind, score, text, source, ts);
+	}
+
 }

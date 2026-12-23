@@ -41,6 +41,20 @@ class SlidingWindowRateLimiterTest {
 	}
 
 	@Test
+	void idleKeysAreForgottenSoMemoryDoesNotGrowForever() {
+		for (int i = 0; i < 5; i++) {
+			limiter.tryAcquire("old-" + i);
+		}
+		clock.advance(Duration.ofSeconds(11)); // all 5 are now outside the window
+
+		for (int i = 0; i < 1000; i++) { // the cleanup runs every 1000 calls
+			limiter.tryAcquire("busy");
+		}
+
+		assertThat(limiter.trackedKeys()).isEqualTo(1);
+	}
+
+	@Test
 	void keysAreIndependent() {
 		for (int i = 0; i < 5; i++) {
 			limiter.tryAcquire("u1");

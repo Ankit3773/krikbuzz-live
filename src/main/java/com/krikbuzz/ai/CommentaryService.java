@@ -143,7 +143,7 @@ public class CommentaryService {
 			message.put("text", line);
 			message.put("source", "AI");
 			String payload = json.writeValueAsString(message);
-			hubs.hub(matchId).ifPresent((hub) -> hub.sendToAll(payload));
+			hubs.hub(matchId).ifPresent((hub) -> hub.updateCommentary(seq, line, "AI", payload));
 		}
 	}
 
