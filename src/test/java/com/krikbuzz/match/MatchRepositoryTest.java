@@ -5,14 +5,17 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Instant;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.krikbuzz.TestcontainersConfiguration;
+import com.krikbuzz.support.DemoMatchReset;
 
 /** V1 against real Postgres: the seed row exists, and the database refuses a duplicate seq. */
 @Import(TestcontainersConfiguration.class)
@@ -25,6 +28,14 @@ class MatchRepositoryTest {
 
 	@Autowired
 	BallRepository balls;
+
+	@Autowired
+	JdbcTemplate jdbc;
+
+	@BeforeEach
+	void cleanDatabase() {
+		DemoMatchReset.reset(jdbc); // inside the test transaction, so it is rolled back afterwards
+	}
 
 	@Test
 	void demoMatchIsSeeded() {
