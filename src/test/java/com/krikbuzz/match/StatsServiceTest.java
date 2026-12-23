@@ -33,8 +33,8 @@ class StatsServiceTest {
 		assertThat(inn.extras()).isEqualTo(1);
 		// A1: 4 + 6 = 10 off 3 balls (the wide doesn't count as faced), bowled
 		assertThat(inn.batters().get(0)).isEqualTo(new MatchFacts.Batter("A1", 10, 3, 1, 1, true, "bowled b B1"));
-		// A2: 1 + 0 + 4 + 6 = 11 off 4 balls, caught
-		assertThat(inn.batters().get(1)).isEqualTo(new MatchFacts.Batter("A2", 11, 4, 1, 1, true, "caught b B2"));
+		// A2: 1 + 0 + 4 + 6 + 0 = 11 off 5 balls (0.4, 0.5, 0.6, 1.1 and the wicket ball 1.2), caught
+		assertThat(inn.batters().get(1)).isEqualTo(new MatchFacts.Batter("A2", 11, 5, 1, 1, true, "caught b B2"));
 		assertThat(inn.topScorers()).containsExactly("A2");
 		// B1: 6 legal balls, 4+1+6+0+1+0+4 = 16 conceded, 1 wicket → economy 16.00
 		assertThat(inn.bowlers().get(0)).isEqualTo(new MatchFacts.Bowler("B1", "1.0", 16, 1, 16.0));
