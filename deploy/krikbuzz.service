@@ -1,0 +1,14 @@
+[Unit]
+Description=Krikbuzz Live
+After=network.target postgresql.service
+
+[Service]
+User=krikbuzz
+WorkingDirectory=/opt/krikbuzz
+EnvironmentFile=/etc/krikbuzz.env
+ExecStart=/usr/bin/java -Xms256m -Xmx768m -jar /opt/krikbuzz/app.jar
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
