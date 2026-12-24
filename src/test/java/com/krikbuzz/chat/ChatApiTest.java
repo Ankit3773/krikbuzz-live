@@ -88,6 +88,7 @@ class ChatApiTest extends LiveMatchTestBase {
 
 		assertThat(chat(token, "x".repeat(281)).statusCode()).isEqualTo(400);
 		assertThat(chat(token, "   ").statusCode()).isEqualTo(400);
+		assertThat(chat(token, "a\0b").statusCode()).isEqualTo(400); // Postgres would refuse it: must not become a 500
 		assertThat(chat(null, "hello").statusCode()).isEqualTo(401);
 		assertThat(get("/api/matches/nope/chat").statusCode()).isEqualTo(404);
 	}

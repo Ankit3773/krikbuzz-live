@@ -75,6 +75,26 @@ class AuthContractTest extends LiveMatchTestBase {
 	}
 
 	@Test
+	void passwordTooLongForBcryptIs400Not500() throws Exception {
+		String hindi24Letters = "\u0915".repeat(24); // 72 bytes: the most BCrypt takes
+		assertThat(signup(hindi24Letters, "A").statusCode()).isEqualTo(201);
+		assertThat(signup(hindi24Letters + "\u0915", "A").statusCode()).isEqualTo(400);
+		assertThat(signup("p".repeat(73), "A").statusCode()).isEqualTo(400);
+	}
+
+	@Test
+	void abusiveOrUnprintableNameIs400() throws Exception {
+		assertThat(signup("password123", "Chut1ya").statusCode()).isEqualTo(400);
+		assertThat(signup("password123", "a\\u0000b").statusCode()).isEqualTo(400);
+		assertThat(signup("password123", "\u0905\u0902\u0915\u093f\u0924").statusCode()).isEqualTo(201); // a Hindi name is fine
+	}
+
+	private HttpResponse<String> signup(String password, String name) throws Exception {
+		return post("/api/auth/signup",
+				"{\"email\":\"" + randomEmail() + "\",\"password\":\"" + password + "\",\"name\":\"" + name + "\"}", null);
+	}
+
+	@Test
 	void emailWithoutARealLookingDomainIs400() throws Exception {
 		for (String email : new String[] { "asdf@asdf", "a@b.c", "a@b.", "@example.com", "two@@example.com" }) {
 			HttpResponse<String> r = post("/api/auth/signup",

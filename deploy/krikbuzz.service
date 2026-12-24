@@ -6,7 +6,8 @@ After=network.target postgresql.service
 User=krikbuzz
 WorkingDirectory=/opt/krikbuzz
 EnvironmentFile=/etc/krikbuzz.env
-ExecStart=/usr/bin/java -Xms256m -Xmx768m -jar /opt/krikbuzz/app.jar
+# ExitOnOutOfMemoryError: without it Java hangs when memory runs out, the process stays up, and Restart= never fires.
+ExecStart=/usr/bin/java -Xms256m -Xmx768m -XX:+ExitOnOutOfMemoryError -jar /opt/krikbuzz/app.jar
 Restart=always
 RestartSec=5
 

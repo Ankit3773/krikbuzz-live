@@ -1,5 +1,6 @@
 package com.krikbuzz.auth;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.util.Locale;
 import java.util.Optional;
@@ -13,6 +14,8 @@ import com.krikbuzz.auth.AuthDtos.AuthResponse;
 import com.krikbuzz.auth.AuthDtos.LoginRequest;
 import com.krikbuzz.auth.AuthDtos.SignupRequest;
 import com.krikbuzz.auth.AuthDtos.UserDto;
+import com.krikbuzz.chat.Blocklist;
+import com.krikbuzz.common.error.BadRequestException;
 import com.krikbuzz.common.error.ConflictException;
 import com.krikbuzz.common.error.UnauthorizedException;
 
@@ -28,19 +31,32 @@ public class AuthService {
 
 	private final Clock clock;
 
+	private final Blocklist blocklist;
+
+	/** BCrypt only reads 72 bytes and Spring refuses more. Letters in Hindi and other scripts take 3 bytes each. */
+	private static final int MAX_PASSWORD_BYTES = 72;
+
 	/** A real BCrypt hash to check against when the email is unknown, so both failures take the same time. */
 	private final String dummyHash;
 
-	public AuthService(UserRepository users, PasswordEncoder encoder, JwtService jwt, Clock clock) {
+	public AuthService(UserRepository users, PasswordEncoder encoder, JwtService jwt, Clock clock,
+			Blocklist blocklist) {
 		this.users = users;
 		this.encoder = encoder;
 		this.jwt = jwt;
 		this.clock = clock;
+		this.blocklist = blocklist;
 		this.dummyHash = encoder.encode("not-a-real-password-just-for-timing");
 	}
 
 	@Transactional
 	public AuthResponse signup(SignupRequest req) {
+		if (req.password().getBytes(StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES) {
+			throw new BadRequestException("Password is too long. Use a shorter one.");
+		}
+		if (blocklist.matches(req.name())) { // names show on the public leaderboard and in chat
+			throw new BadRequestException("Please choose a different name.");
+		}
 		String email = req.email().trim().toLowerCase(Locale.ROOT);
 		if (users.existsByEmailIgnoreCase(email)) {
 			throw new ConflictException("An account with this email already exists");

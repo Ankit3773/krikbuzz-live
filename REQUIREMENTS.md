@@ -45,7 +45,7 @@ Each counts only if it works on the live link.
 ### M1 Auth + roles (10 points)
 - Fan and admin roles, enforced on the server.
 - Signup always creates a FAN; the admin is seeded by a migration.
-- Validation: password ≥ 8 characters, valid email, name 1–50 characters.
+- Validation: password ≥ 8 characters (at most 72 bytes, BCrypt's limit), valid email, name 1–50 characters with no abusive words.
 - JWT HS256, 12 h expiry, claims sub = userId and role; secret ≥ 32 bytes from env.
 - Public: health, auth, GET matches / balls / leaderboard / chat, ask, `/ws`, static files. FAN or ADMIN: POST predictions, POST chat. ADMIN only: simulate.
 - **Acceptance:** signup → 201 with token; duplicate email → 409; wrong login → 401; simulate with no token → 401, as fan → 403, as admin → 200.
@@ -88,8 +88,8 @@ Each counts only if it works on the live link.
 | Item | Status in this build |
 |---|---|
 | G1: Redis pub/sub across 2 instances | Out of scope (explained in ARCHITECTURE.md) |
-| G2: AI innings summary with 3 highlights | Only if time allows |
-| Bonus: voice "Ask the match" | Planned |
+| G2: AI innings summary with 3 highlights | Not built |
+| Bonus: voice "Ask the match" | Built |
 | Bonus: wicket push notifications | Out of scope |
 | Bonus: offline PWA scorecard | Out of scope |
 

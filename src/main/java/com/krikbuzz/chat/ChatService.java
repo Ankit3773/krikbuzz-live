@@ -73,6 +73,9 @@ public class ChatService {
 		if (text.isEmpty() || text.length() > MAX_LENGTH) {
 			throw new BadRequestException("Message must be 1 to " + MAX_LENGTH + " characters");
 		}
+		if (text.indexOf('\0') >= 0) { // Postgres can't store a null character in text
+			throw new BadRequestException("Message contains a character that isn't allowed");
+		}
 		SlidingWindowRateLimiter.Decision d = limiter.tryAcquire("chat:" + userId);
 		if (!d.allowed()) {
 			throw new TooManyRequestsException("Slow down: 5 messages per 10 seconds", d.retryAfterSeconds());
