@@ -19,4 +19,7 @@ chmod 755 /etc/cron.daily/krikbuzz-backup
 
 /etc/cron.daily/krikbuzz-backup
 ls -lh /var/backups/krikbuzz
-echo "Backups installed. Restore: sudo -u postgres pg_restore --clean -d krikbuzz /var/backups/krikbuzz/<file>.dump"
+echo "Backups installed. To restore (the folder is root-only, so root reads the file and postgres restores it):"
+echo "  sudo systemctl stop krikbuzz"
+echo "  sudo cat /var/backups/krikbuzz/<file>.dump | sudo -u postgres pg_restore --clean --if-exists -d krikbuzz"
+echo "  sudo systemctl start krikbuzz"
