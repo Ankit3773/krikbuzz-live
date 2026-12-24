@@ -22,3 +22,6 @@
 | 24 Dec | One screen-reader line per ball; the feed and chat aren't live regions | aria-live on the feed | Reading every feed and chat change aloud would never stop | Chat messages aren't announced |
 | 24 Dec | Voice Ask uses the browser's own speech recognition and speech output | Recording audio and calling a speech API | No server code, key or cost; the text goes through the same guarded /ask | Browser support varies (the mic is hidden without it); the browser may send audio to its maker |
 | 24 Dec | The entry file stays app.js (the plan said main.js) | Renaming it | Same content, shorter diff | — |
+| 25 Dec | Local load test on a 2-core test machine, fans on the same machine, no HTTPS. Time from first to last fan, worst ball: 1,000 fans 84 ms, 3,000 233 ms, 6,000 393 ms, 9,000 733 ms (4 GB heap). With 768 MB the heap runs out near 5,500 fans | Estimating | Real numbers for "what breaks first at 100,000 fans" | Not the live server: only the order and the shape carry over |
+| 25 Dec | G2 innings summary is cut | Building it on the 25th | It's optional; README, ARCHITECTURE and testing count more | No summary card |
+| 25 Dec | Display names go through the chat word list | Leaving names unchecked; also asking the AI | Names are public; the list is instant and needs no AI | A real name that matches a listed word is refused and must be changed |
