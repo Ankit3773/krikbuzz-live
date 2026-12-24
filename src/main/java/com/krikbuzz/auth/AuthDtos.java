@@ -10,7 +10,11 @@ public final class AuthDtos {
 	private AuthDtos() {
 	}
 
-	public record SignupRequest(@NotBlank @Email @Size(max = 254) String email,
+	/** @Email alone accepts "asdf@asdf"; the pattern also needs a dot and an ending of 2+ characters. Format only: we send no mail. */
+	static final String EMAIL_WITH_DOMAIN = "^[^@\\s]+@[^@\\s]+\\.[^@\\s.]{2,}$";
+
+	public record SignupRequest(
+			@NotBlank @Email(regexp = EMAIL_WITH_DOMAIN, message = "enter a full address, like name@example.com") @Size(max = 254) String email,
 			@NotBlank @Size(min = 8, max = 100) String password, @NotBlank @Size(min = 1, max = 50) String name) {
 	}
 

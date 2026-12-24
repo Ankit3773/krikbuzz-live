@@ -4,101 +4,148 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Krikbuzz Live</title>
+  <meta name="description" content="A live, simulated T20 match: ball-by-ball score, over predictions, fan chat and questions answered from match data.">
+  <meta name="theme-color" content="#0b3b2e">
+  <link rel="icon" href="/icons/ball.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/css/app.css">
 </head>
 <body>
   <header class="top">
-    <div class="top-row">
-      <h1 id="title">Krikbuzz Live</h1>
+    <div class="wrap top-row">
+      <h1>Krikbuzz Live</h1>
       <div class="who">
-        <span id="who-name" class="meta"></span>
-        <button type="button" id="login-btn">Log in</button>
-        <button type="button" id="logout-btn" class="ghost" hidden>Log out</button>
+        <span id="who-name" class="who-name"></span>
+        <button type="button" id="login-btn" class="on-dark">Log in</button>
+        <button type="button" id="logout-btn" class="on-dark" hidden>Log out</button>
       </div>
     </div>
-    <p id="status" class="status" role="status"></p>
   </header>
+
+  <p id="banner" class="banner" role="status" hidden></p>
+
   <main>
-    <section class="score card" aria-labelledby="score-heading">
-      <h2 id="score-heading" class="visually-hidden">Score</h2>
-      <p id="batting" class="batting">Loading the match…</p>
-      <p id="score" class="score-line" aria-live="polite"></p>
-      <p id="meta" class="meta"></p>
-    </section>
-
-    <section class="card" aria-labelledby="predict-heading">
-      <h2 id="predict-heading">Predict the next over</h2>
-      <p id="predict-target" class="meta"></p>
-      <div class="buckets" role="group" aria-label="Runs in that over">
-        <button type="button" data-bucket="0-5" aria-pressed="false">0–5 runs</button>
-        <button type="button" data-bucket="6-10" aria-pressed="false">6–10 runs</button>
-        <button type="button" data-bucket="11+" aria-pressed="false">11+ runs</button>
+    <section id="score-card" class="board" aria-labelledby="title">
+      <div class="wrap">
+        <h2 id="title" class="visually-hidden">Live score</h2>
+        <p id="score-state" class="board-state">Loading the match…</p>
+        <button type="button" id="score-retry" class="on-dark" hidden>Retry</button>
+        <div id="score-body" hidden>
+          <p class="board-top"><span id="batting"></span><span id="innings" class="dim"></span></p>
+          <p class="board-main">
+            <span id="score" class="plate"></span>
+            <span class="figures">
+              <span class="overs"><span id="overs"></span> <span class="dim">overs</span></span>
+              <span class="rate"><span class="dim">Run rate</span> <span id="rate"></span></span>
+            </span>
+          </p>
+          <p id="chase" class="chase" hidden></p>
+          <div class="this-over">
+            <span id="this-over-label" class="dim">This over</span>
+            <ol id="this-over" class="chips" aria-labelledby="this-over-label"></ol>
+          </div>
+          <p id="latest" class="latest"></p>
+        </div>
+        <!-- One short announcement per ball for screen readers; nothing else on the page is a live score region. -->
+        <p id="announce" class="visually-hidden" aria-live="polite"></p>
       </div>
-      <p id="predict-msg" class="meta" role="status"></p>
-      <p class="hint">10 points for the right bucket, 3 for the one next to it. Picks lock when the over's first ball is bowled.</p>
-      <ul id="picks" class="picks" aria-label="Your picks"></ul>
     </section>
 
-    <section class="card" aria-labelledby="lb-heading">
-      <h2 id="lb-heading">Leaderboard</h2>
-      <table class="lb" hidden id="lb">
-        <thead><tr><th scope="col">#</th><th scope="col">Fan</th><th scope="col" class="num">Points</th></tr></thead>
-        <tbody id="lb-body"></tbody>
-      </table>
-      <p id="lb-empty" class="empty">No points yet. Predict an over to get on the board.</p>
-    </section>
+    <div class="wrap columns">
+      <div class="col">
+        <section class="card" aria-labelledby="predict-heading">
+          <h2 id="predict-heading">Predict the next over</h2>
+          <p id="predict-target" class="sub">Waiting for the match…</p>
+          <div class="buckets" role="group" aria-labelledby="predict-heading predict-target">
+            <button type="button" data-bucket="0-5" aria-pressed="false" aria-disabled="true"><b>0–5</b> runs</button>
+            <button type="button" data-bucket="6-10" aria-pressed="false" aria-disabled="true"><b>6–10</b> runs</button>
+            <button type="button" data-bucket="11+" aria-pressed="false" aria-disabled="true"><b>11+</b> runs</button>
+          </div>
+          <p id="predict-msg" class="note" role="status"></p>
+          <p class="hint">10 points for the right range, 3 for the one next to it. Picks lock at the over's first ball.</p>
+          <ul id="picks" class="picks" aria-label="Your picks"></ul>
+        </section>
 
-    <section class="card" aria-labelledby="ask-heading">
-      <h2 id="ask-heading">Ask the match</h2>
-      <form id="ask-form" class="row-form">
-        <label for="ask-input" class="visually-hidden">Your question about this match</label>
-        <input id="ask-input" maxlength="300" placeholder="e.g. Who is the top scorer?" autocomplete="off">
-        <button type="submit" id="ask-send">Ask</button>
-      </form>
-      <p id="ask-answer" class="answer" aria-live="polite"></p>
-      <p class="hint">Answers come only from this match's data. Anything else gets a polite refusal.</p>
-    </section>
+        <section class="card" aria-labelledby="feed-heading">
+          <h2 id="feed-heading">Ball by ball</h2>
+          <p id="feed-state" class="state">Loading the latest balls…</p>
+          <div id="feed-scroll" class="feed-scroll" tabindex="0" role="group" aria-label="Latest balls, newest first" hidden>
+            <ol id="feed" class="feed"></ol>
+          </div>
+        </section>
+      </div>
 
-    <section class="card" aria-labelledby="chat-heading">
-      <h2 id="chat-heading">Fan chat</h2>
-      <ul id="chat-list" class="chat-list" aria-live="polite"></ul>
-      <p id="chat-empty" class="empty">No messages yet.</p>
-      <form id="chat-form" class="row-form">
-        <label for="chat-input" class="visually-hidden">Chat message</label>
-        <input id="chat-input" maxlength="280" placeholder="Say something about the match" autocomplete="off">
-        <button type="submit" id="chat-send">Send</button>
-      </form>
-      <p class="meta"><span id="chat-count"></span> <span id="chat-status" role="status"></span></p>
-    </section>
+      <div class="col">
+        <section class="card" aria-labelledby="ask-heading">
+          <h2 id="ask-heading">Ask the match</h2>
+          <form id="ask-form" class="row-form">
+            <label for="ask-input" class="visually-hidden">Your question about this match</label>
+            <input id="ask-input" maxlength="300" placeholder="Your question" autocomplete="off" enterkeyhint="send">
+            <button type="button" id="mic-btn" class="quiet icon-btn" aria-label="Ask by voice" aria-pressed="false" hidden>
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V22h2v-3.1A7 7 0 0 0 19 12h-2Z"/></svg>
+            </button>
+            <button type="submit" id="ask-send">Ask</button>
+          </form>
+          <div class="examples" role="group" aria-label="Example questions">
+            <button type="button" class="quiet" data-ask="Who is the top scorer?">Top scorer?</button>
+            <button type="button" class="quiet" data-ask="Who is the best bowler so far?">Best bowler?</button>
+            <button type="button" class="quiet" data-ask="What happened in the last 6 balls?">Last 6 balls?</button>
+          </div>
+          <p id="ask-answer" class="answer" role="status"></p>
+          <button type="button" id="ask-retry" class="quiet" hidden>Try again</button>
+          <label id="speak-row" class="check" hidden><input type="checkbox" id="speak-toggle"> Read answers aloud</label>
+          <p class="hint">Answers use only this match's data. If the data doesn't cover it, you'll be told so.</p>
+        </section>
 
-    <section class="card" aria-labelledby="feed-heading">
-      <h2 id="feed-heading">Ball by ball</h2>
-      <ol id="feed" class="feed"></ol>
-      <p id="feed-empty" class="empty" hidden>No balls yet.</p>
-    </section>
+        <section class="card" aria-labelledby="chat-heading">
+          <h2 id="chat-heading">Fan chat</h2>
+          <p id="chat-state" class="state">Loading messages…</p>
+          <button type="button" id="chat-retry" class="quiet" hidden>Retry</button>
+          <ul id="chat-list" class="chat-list" tabindex="0" aria-labelledby="chat-heading" hidden></ul>
+          <form id="chat-form" class="row-form">
+            <label for="chat-input" class="visually-hidden">Chat message</label>
+            <input id="chat-input" maxlength="280" placeholder="Say something about the match" autocomplete="off" enterkeyhint="send" aria-describedby="chat-status">
+            <button type="submit" id="chat-send">Send</button>
+          </form>
+          <p class="note chat-foot"><span id="chat-status" role="status"></span><span id="chat-count" class="count"></span></p>
+        </section>
+
+        <section class="card" aria-labelledby="lb-heading">
+          <h2 id="lb-heading">Leaderboard</h2>
+          <p id="lb-state" class="state">Loading the leaderboard…</p>
+          <button type="button" id="lb-retry" class="quiet" hidden>Retry</button>
+          <table class="lb" id="lb" hidden>
+            <thead><tr><th scope="col">Rank</th><th scope="col">Fan</th><th scope="col" class="num">Points</th></tr></thead>
+            <tbody id="lb-body"></tbody>
+          </table>
+        </section>
+      </div>
+    </div>
   </main>
+
+  <footer class="wrap foot">A simulated match with made-up teams and players. A new one starts when this one ends.</footer>
 
   <dialog id="auth-dialog" aria-labelledby="auth-heading">
     <form id="auth-form" novalidate>
       <h2 id="auth-heading">Log in</h2>
-      <label id="name-row" hidden>Name
-        <input id="auth-name" autocomplete="nickname" maxlength="50">
+      <label id="name-row" hidden>Name shown to other fans
+        <input id="auth-name" autocomplete="nickname" maxlength="50" aria-describedby="auth-error">
       </label>
       <label>Email
-        <input id="auth-email" type="email" required autocomplete="email">
+        <input id="auth-email" type="email" required autocomplete="email" aria-describedby="auth-error">
       </label>
-      <label>Password
-        <input id="auth-password" type="password" required minlength="8" autocomplete="current-password">
+      <label>Password <span id="pw-hint" class="dim-text" hidden>(at least 8 characters)</span>
+        <input id="auth-password" type="password" required minlength="8" autocomplete="current-password" aria-describedby="auth-error">
       </label>
       <p id="auth-error" class="error" role="alert"></p>
       <div class="actions">
-        <button type="button" id="auth-switch" class="link">New here? Sign up</button>
-        <button type="button" id="auth-cancel" class="ghost">Cancel</button>
         <button type="submit" id="auth-submit">Log in</button>
+        <button type="button" id="auth-cancel" class="quiet">Cancel</button>
       </div>
+      <button type="button" id="auth-switch" class="link">New here? Sign up</button>
     </form>
   </dialog>
 
+  <noscript><p class="banner">This page needs JavaScript to show the live match.</p></noscript>
   <script type="module" src="/js/app.js"></script>
 </body>
 </html>

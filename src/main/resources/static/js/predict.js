@@ -1,148 +1,104 @@
-// Predict card and leaderboard. The server decides what's allowed (innings, lock, duplicates);
-// this file only works out which over is next so the card can show it.
-import { api, ApiError, errorText } from './api.js';
-import { getSession, onSessionChange, openLogin } from './auth.js';
+// Predict card. The server decides what's allowed (innings, lock, duplicates); this file works out which
+// over is next, sends the pick, and shows how earlier picks did.
+import { api, ApiError, errorText, MATCH_ID } from './api.js';
+import { getSession, onSessionChange, openLogin, sessionExpired } from './auth.js';
+import { inningsEnded, overEnded, overKey } from './cricket.js';
+import { el, make } from './dom.js';
 
-const MATCH_ID = 'demo';
 const LAST_OVER = 19; // overs are 0-based on the API: 0..19
-const BUCKETS = ['0-5', '6-10', '11+'];
-const el = (id) => document.getElementById(id);
+const RANGES = ['0-5', '6-10', '11+'];
 
-let startCycle = 1;
-let target = { cycle: 1, innings: 1, over: 0 }; // the next over nobody has bowled yet, or null
+let target = null; // { cycle, innings, over }: the next over nobody has bowled yet
+let sending = false;
+let owner = null; // whose picks these are
+let over = { key: '', runs: 0 };
 const picks = new Map(); // "cycle:innings:over" → { bucket, points }
-const overRuns = new Map(); // "cycle:innings:over" → runs seen so far
-let lastBoard = [];
 
-const key = (c, i, o) => `${c}:${i}:${o}`;
+const buttons = () => [...document.querySelectorAll('[data-bucket]')];
+const label = (bucket) => bucket.replace('-', '–');
 
-let initialised = false;
-
-/** Safe to call again when the page retries its first load: buttons are wired once. */
-export function initPredict(cycle) {
-  if (initialised) return;
-  initialised = true;
-  startCycle = cycle ?? 1;
-  target = { cycle: startCycle, innings: 1, over: 0 };
-  document.querySelectorAll('[data-bucket]').forEach((button) =>
-    button.addEventListener('click', () => predict(button.dataset.bucket)));
-  onSessionChange(() => { renderCard(); showLeaderboard(lastBoard); });
-  renderCard();
+export function initPredict() {
+  owner = getSession()?.user.id ?? null;
+  buttons().forEach((button) => button.addEventListener('click', () => predict(button.dataset.bucket)));
+  onSessionChange((session) => {
+    const next = session?.user.id ?? null;
+    if (next !== owner) { // another fan on this device must not see the last one's picks
+      owner = next;
+      picks.clear();
+      say('');
+    }
+    render();
+  });
 }
 
 /** Called for every ball, from history, replay or live, in seq order. */
 export function predictOnBall(ball) {
-  const k = key(ball.cycle, ball.innings, ball.over);
-  overRuns.set(k, (overRuns.get(k) ?? 0) + ball.runs + ball.extras);
-
-  const inningsOver = inningsEnded(ball.score);
-  const overDone = (ball.legal && ball.score.overs.endsWith('.0')) || inningsOver;
-  if (overDone && picks.has(k)) {
-    const pick = picks.get(k);
-    pick.points = points(pick.bucket, overRuns.get(k));
-  }
-  target = nextTarget(ball, inningsOver);
-  renderCard();
-}
-
-export async function loadLeaderboard() {
-  try {
-    const data = await api(`/api/matches/${MATCH_ID}/leaderboard`);
-    showLeaderboard(data.leaderboard);
-  } catch { /* the next live push fills it */ }
-}
-
-export function showLeaderboard(entries) {
-  lastBoard = entries ?? [];
-  const myId = getSession()?.user.id;
-  const body = el('lb-body');
-  body.replaceChildren(...lastBoard.map((entry) => {
-    const row = document.createElement('tr');
-    if (entry.userId === myId) row.className = 'me';
-    for (const [text, cls] of [[entry.rank, ''], [entry.name, ''], [entry.points, 'num']]) {
-      const cell = document.createElement('td');
-      cell.textContent = String(text);
-      if (cls) cell.className = cls;
-      row.append(cell);
-    }
-    return row;
-  }));
-  el('lb').hidden = lastBoard.length === 0;
-  el('lb-empty').hidden = lastBoard.length > 0;
+  const key = overKey(ball);
+  if (over.key !== key) over = { key, runs: 0 };
+  over.runs += ball.runs + ball.extras;
+  const pick = picks.get(key);
+  if (pick && overEnded(ball)) pick.points = points(pick.bucket, over.runs);
+  target = nextOver(ball);
+  render();
 }
 
 async function predict(bucket) {
+  if (!target || sending || currentPick()) return;
   const session = getSession();
   if (!session) { openLogin('Log in to predict.'); return; }
-  if (!target) return;
   const t = target;
-  setButtonsDisabled(true);
+  sending = true;
+  say('Sending your pick…');
+  render();
   try {
     await api(`/api/matches/${MATCH_ID}/predictions`, {
       method: 'POST', token: session.token, body: { innings: t.innings, over: t.over, bucket },
     });
-    picks.set(key(t.cycle, t.innings, t.over), { bucket, points: null });
-    message(`Locked in ${label(bucket)} for over ${t.over + 1}.`);
+    picks.set(overKey(t), { bucket, points: null });
+    say(`Your pick: ${label(bucket)} runs for over ${t.over + 1}.`);
   } catch (e) {
-    if (e instanceof ApiError && e.status === 401) openLogin('Your session ended. Log in again.');
-    else message(errorText(e));
+    if (e instanceof ApiError && e.status === 401) { say(''); sessionExpired(); } else say(errorText(e));
   } finally {
-    setButtonsDisabled(false);
-    renderCard();
+    sending = false;
+    render();
   }
 }
 
-function renderCard() {
-  const logged = Boolean(getSession());
-  const pick = target && picks.get(key(target.cycle, target.innings, target.over));
+const currentPick = () => target && picks.get(overKey(target));
+
+function render() {
+  const pick = currentPick();
+  const closed = !target || sending || Boolean(pick);
   el('predict-target').textContent = target
-    ? `Innings ${target.innings} · Over ${target.over + 1}${logged ? '' : ' · log in to predict'}`
-    : 'Last over in progress. Predictions open again next innings.';
-  document.querySelectorAll('[data-bucket]').forEach((button) => {
+    ? `Over ${target.over + 1}, innings ${target.innings}${getSession() ? '' : '. Log in to play.'}`
+    : 'Last over of the innings. Picks open again for the next one.';
+  buttons().forEach((button) => {
     button.setAttribute('aria-pressed', String(pick?.bucket === button.dataset.bucket));
-    button.disabled = !target || Boolean(pick);
+    button.setAttribute('aria-disabled', String(closed)); // not "disabled": that would throw keyboard focus away
   });
-  renderPicks();
-}
-
-function renderPicks() {
-  const items = [...picks.entries()].reverse().slice(0, 10).map(([k, pick]) => {
-    const [, innings, over] = k.split(':').map(Number);
-    const item = document.createElement('li');
-    const result = pick.points == null ? 'open' : `+${pick.points}`;
-    item.textContent = `Inn ${innings}, over ${over + 1}: ${label(pick.bucket)} · ${result}`;
+  el('picks').replaceChildren(...[...picks].reverse().slice(0, 5).map(([key, p]) => {
+    const [, innings, number] = key.split(':').map(Number);
+    const item = make('li', '', `Over ${number + 1}, innings ${innings}: ${label(p.bucket)}`);
+    item.append(make('b', p.points ? 'won' : '', p.points == null ? 'waiting' : `+${p.points}`));
     return item;
-  });
-  el('picks').replaceChildren(...items);
+  }));
 }
 
-function nextTarget(ball, inningsOver) {
-  if (inningsOver) {
+function nextOver(ball) {
+  if (inningsEnded(ball.score)) {
     return ball.innings === 1
       ? { cycle: ball.cycle, innings: 2, over: 0 }
       : { cycle: ball.cycle + 1, innings: 1, over: 0 };
   }
-  const over = ball.over + 1;
-  return over > LAST_OVER ? null : { cycle: ball.cycle, innings: ball.innings, over };
+  return ball.over === LAST_OVER ? null : { cycle: ball.cycle, innings: ball.innings, over: ball.over + 1 };
 }
 
-/** Same end-of-innings rule as the server: 10 wickets, 20 overs, or target reached. */
-function inningsEnded(score) {
-  return score.wickets >= 10 || score.overs === '20.0' || (score.target != null && score.runs >= score.target);
-}
-
+/** Shown straight away on the card; the points that count are the server's, on the leaderboard. */
 function points(bucket, runs) {
   const actual = runs <= 5 ? 0 : runs <= 10 ? 1 : 2;
-  const distance = Math.abs(BUCKETS.indexOf(bucket) - actual);
-  return distance === 0 ? 10 : distance === 1 ? 3 : 0;
+  return [10, 3, 0][Math.abs(RANGES.indexOf(bucket) - actual)];
 }
 
-const label = (bucket) => bucket.replace('-', '–');
-
-function setButtonsDisabled(disabled) {
-  document.querySelectorAll('[data-bucket]').forEach((button) => { button.disabled = disabled; });
-}
-
-function message(text) {
+function say(text) {
   el('predict-msg').textContent = text;
 }

@@ -75,6 +75,16 @@ class AuthContractTest extends LiveMatchTestBase {
 	}
 
 	@Test
+	void emailWithoutARealLookingDomainIs400() throws Exception {
+		for (String email : new String[] { "asdf@asdf", "a@b.c", "a@b.", "@example.com", "two@@example.com" }) {
+			HttpResponse<String> r = post("/api/auth/signup",
+					"{\"email\":\"" + email + "\",\"password\":\"password123\",\"name\":\"A\"}", null);
+			assertThat(r.statusCode()).as(email).isEqualTo(400);
+			assertThat(r.body()).as(email).contains("\"email\"");
+		}
+	}
+
+	@Test
 	void badEmailOrShortPasswordOrMissingNameIs400ProblemJson() throws Exception {
 		HttpResponse<String> badEmail = post("/api/auth/signup", "{\"email\":\"not-an-email\",\"password\":\"password123\",\"name\":\"A\"}", null);
 		HttpResponse<String> shortPw = post("/api/auth/signup", "{\"email\":\"" + randomEmail() + "\",\"password\":\"short\",\"name\":\"A\"}", null);
