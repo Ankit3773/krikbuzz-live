@@ -158,7 +158,9 @@ The browser has its own safety net in `socket.js`:
 
 **What this doesn't catch:** a real number given to the wrong player. The guard checks numbers, not meaning.
 
-**Limits:** each job has one time limit covering both providers (2.5 s for moderation, 8 s for Ask and commentary). Gemini stops at 450 calls per model per day, before its free limit, and Groq takes over.
+**Limits:** each job has one time limit covering every model it tries (2.5 s for moderation, 8 s for Ask and commentary). While another model is waiting, a call may use at most half of the time left. So if Gemini hangs, the backup still gets its turn.
+
+**Daily limit:** the app stops at 450 Gemini calls per model per day, before the free limit, and Groq takes over. Commentary stops at 360, so there are always calls left for Ask and chat.
 
 ## 5. Trade-offs
 

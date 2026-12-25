@@ -24,13 +24,13 @@ public record KrikbuzzProperties(Jwt jwt, Simulator simulator, Hub hub, Ai ai) {
 	/** LLM providers. Keys and model IDs come only from environment variables; blank means "not configured". */
 	public record Ai(Gemini gemini, Groq groq) {
 
-		/** Gemini's OpenAI-compatible endpoint; separate models (and so separate daily quotas) for commentary and the rest. */
+		/** Gemini's OpenAI-compatible endpoint. The general model serves Ask and chat; both names may be the same model. */
 		public record Gemini(String baseUrl, String apiKey, String commentaryModel, String generalModel,
 				String reasoningEffort, int dailyBudget) {
 		}
 
 		/** Fallback provider, used when Gemini fails, times out or is over budget. */
-		public record Groq(String baseUrl, String apiKey, String model) {
+		public record Groq(String baseUrl, String apiKey, String model, String reasoningEffort) {
 		}
 
 	}

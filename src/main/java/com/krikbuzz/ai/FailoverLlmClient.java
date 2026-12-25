@@ -17,7 +17,9 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Gemini first, Groq second. Any failure (429, 5xx, timeout, bad response) moves to the next provider; a
  * provider with no key or model is skipped; Gemini is skipped once today's budget for that model is spent.
- * The job's timeout covers the whole call, failover included. Never throws; logs never include a key.
+ * The job's timeout covers the whole call, failover included. While another provider is waiting, a call may
+ * use at most half of the time left, so a provider that hangs can't use up the backup's turn.
+ * Never throws; logs never include a key.
  */
 @Component
 public class FailoverLlmClient implements LlmClient {
@@ -33,6 +35,9 @@ public class FailoverLlmClient implements LlmClient {
 
 	}
 
+	/** Commentary runs all day and Ask doesn't: it must leave a fifth of the day's calls for Ask and chat. */
+	private static final double COMMENTARY_SHARE = 0.8;
+
 	private final List<Provider> providers = new ArrayList<>();
 
 	private final DailyBudget budget;
@@ -46,8 +51,8 @@ public class FailoverLlmClient implements LlmClient {
 			providers.add(new Provider(new OpenAiCompatibleClient("gemini", g.baseUrl(), g.apiKey(), g.reasoningEffort(), json),
 					g.commentaryModel(), g.generalModel(), true));
 		}
-		if (q != null && present(q.apiKey())) {
-			providers.add(new Provider(new OpenAiCompatibleClient("groq", q.baseUrl(), q.apiKey(), null, json),
+		if (q != null && present(q.apiKey()) && present(q.model())) {
+			providers.add(new Provider(new OpenAiCompatibleClient("groq", q.baseUrl(), q.apiKey(), q.reasoningEffort(), json),
 					q.model(), q.model(), false));
 		}
 		log.info("LLM providers configured: {}", providers.stream().map((p) -> p.client().name()).toList());
@@ -56,12 +61,13 @@ public class FailoverLlmClient implements LlmClient {
 	@Override
 	public Optional<String> complete(LlmJob job, String system, String user) {
 		long deadline = System.nanoTime() + job.timeout().toNanos();
-		for (Provider p : providers) {
+		for (int i = 0; i < providers.size(); i++) {
+			Provider p = providers.get(i);
 			String model = p.modelFor(job);
 			if (!present(model)) {
 				continue;
 			}
-			if (p.budgeted() && !budget.tryAcquire(model)) {
+			if (p.budgeted() && !budget.tryAcquire(model, job == LlmJob.COMMENTARY ? COMMENTARY_SHARE : 1)) {
 				log.info("llm provider={} job={} skipped: daily budget used", p.client().name(), job);
 				continue;
 			}
@@ -70,9 +76,11 @@ public class FailoverLlmClient implements LlmClient {
 				log.warn("llm job={} out of time before provider={}", job, p.client().name());
 				break;
 			}
+			boolean last = i == providers.size() - 1;
+			Duration limit = Duration.ofNanos(last ? left : left / 2);
 			long start = System.nanoTime();
 			try {
-				String text = p.client().complete(model, job, system, user, Duration.ofNanos(left));
+				String text = p.client().complete(model, job, system, user, limit);
 				log.info("llm provider={} job={} ok in {} ms", p.client().name(), job, (System.nanoTime() - start) / 1_000_000);
 				return Optional.of(text);
 			}

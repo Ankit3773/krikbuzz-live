@@ -6,8 +6,11 @@ import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -30,6 +33,13 @@ class FailoverLlmClientTest {
 
 	private volatile int geminiStatus = 200;
 
+	/** BEFORE_HEADERS: no reply at all. AFTER_HEADERS: a 200 whose body never comes. */
+	private enum Hang { NO, BEFORE_HEADERS, AFTER_HEADERS }
+
+	private volatile Hang geminiHangs = Hang.NO;
+
+	private final ExecutorService serverThreads = Executors.newCachedThreadPool();
+
 	private volatile int groqStatus = 200;
 
 	private volatile String geminiReply = ok("from-gemini");
@@ -37,13 +47,18 @@ class FailoverLlmClientTest {
 	@BeforeEach
 	void start() throws IOException {
 		server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-		server.createContext("/gemini/chat/completions", (ex) -> respond(ex, geminiBodies, geminiStatus, geminiReply));
-		server.createContext("/groq/chat/completions", (ex) -> respond(ex, groqBodies, groqStatus, ok("from-groq")));
+		server.createContext("/gemini/chat/completions", this::gemini);
+		server.createContext("/groq/chat/completions", (ex) -> {
+			read(ex, groqBodies);
+			respond(ex, groqStatus, ok("from-groq"));
+		});
+		server.setExecutor(serverThreads); // the default is one thread, and a hanging call would block the next
 		server.start();
 	}
 
 	@AfterEach
 	void stop() {
+		serverThreads.shutdownNow();
 		server.stop(0);
 	}
 
@@ -63,11 +78,34 @@ class FailoverLlmClientTest {
 	}
 
 	@Test
-	void gemini429FallsBackToGroqWithoutReasoningEffort() {
+	void gemini429FallsBackToGroqWithItsOwnReasoningEffort() {
 		geminiStatus = 429;
 
 		assertThat(client("g-key", "q-key", 10).complete(LlmJob.ASK, "sys", "user")).contains("from-groq");
-		assertThat(groqBodies.get(0)).contains("\"model\":\"groq-model\"").doesNotContain("reasoning_effort");
+		assertThat(groqBodies.get(0)).contains("\"model\":\"groq-model\"").contains("\"reasoning_effort\":\"low\"");
+	}
+
+	@Test
+	void aHangingGeminiLeavesTimeForGroq() {
+		geminiHangs = Hang.BEFORE_HEADERS;
+
+		assertThat(client("g-key", "q-key", 10).complete(LlmJob.MODERATION, "sys", "user")).contains("from-groq");
+	}
+
+	@Test
+	void aReplyThatStopsAfterTheHeadersAlsoLeavesTimeForGroq() {
+		geminiHangs = Hang.AFTER_HEADERS;
+
+		assertThat(client("g-key", "q-key", 10).complete(LlmJob.MODERATION, "sys", "user")).contains("from-groq");
+	}
+
+	@Test
+	void aHangingOnlyProviderStillEndsAtTheJobsLimit() {
+		geminiHangs = Hang.AFTER_HEADERS;
+		long start = System.nanoTime();
+
+		assertThat(client("g-key", "", 10).complete(LlmJob.MODERATION, "sys", "user")).isEmpty();
+		assertThat(Duration.ofNanos(System.nanoTime() - start)).isBetween(Duration.ofMillis(2400), Duration.ofMillis(4000));
 	}
 
 	@Test
@@ -105,11 +143,27 @@ class FailoverLlmClientTest {
 		assertThat(geminiBodies).hasSize(1);
 	}
 
+	@Test
+	void commentaryLeavesPartOfTheDailyBudgetForAsk() {
+		LlmClient llm = client("g-key", "q-key", 5, "commentary-model"); // one model for everything
+
+		for (int i = 0; i < 4; i++) {
+			assertThat(llm.complete(LlmJob.COMMENTARY, "sys", "user")).contains("from-gemini");
+		}
+		assertThat(llm.complete(LlmJob.COMMENTARY, "sys", "user")).contains("from-groq");
+		assertThat(llm.complete(LlmJob.ASK, "sys", "user")).contains("from-gemini");
+		assertThat(llm.complete(LlmJob.ASK, "sys", "user")).contains("from-groq");
+	}
+
 	private LlmClient client(String geminiKey, String groqKey, int budget) {
+		return client(geminiKey, groqKey, budget, "general-model");
+	}
+
+	private LlmClient client(String geminiKey, String groqKey, int budget, String generalModel) {
 		String base = "http://127.0.0.1:" + server.getAddress().getPort();
 		KrikbuzzProperties props = new KrikbuzzProperties(null, null, null, new KrikbuzzProperties.Ai(
-				new KrikbuzzProperties.Ai.Gemini(base + "/gemini", geminiKey, "commentary-model", "general-model", "minimal", budget),
-				new KrikbuzzProperties.Ai.Groq(base + "/groq", groqKey, "groq-model")));
+				new KrikbuzzProperties.Ai.Gemini(base + "/gemini", geminiKey, "commentary-model", generalModel, "minimal", budget),
+				new KrikbuzzProperties.Ai.Groq(base + "/groq", groqKey, "groq-model", "low")));
 		return new FailoverLlmClient(props, JsonMapper.builder().build(), Clock.systemUTC());
 	}
 
@@ -117,8 +171,29 @@ class FailoverLlmClientTest {
 		return "{\"id\":\"x\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"" + content + "\"}}]}";
 	}
 
-	private static void respond(HttpExchange ex, List<String> bodies, int status, String reply) throws IOException {
+	private void gemini(HttpExchange ex) throws IOException {
+		read(ex, geminiBodies);
+		if (geminiHangs != Hang.NO) {
+			if (geminiHangs == Hang.AFTER_HEADERS) {
+				ex.sendResponseHeaders(200, 100);
+				ex.getResponseBody().flush();
+			}
+			try {
+				Thread.sleep(30_000); // until the test ends and interrupts it
+			}
+			catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+			return;
+		}
+		respond(ex, geminiStatus, geminiReply);
+	}
+
+	private static void read(HttpExchange ex, List<String> bodies) throws IOException {
 		bodies.add(new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+	}
+
+	private static void respond(HttpExchange ex, int status, String reply) throws IOException {
 		byte[] out = reply.getBytes(StandardCharsets.UTF_8);
 		ex.getResponseHeaders().add("Content-Type", "application/json");
 		ex.sendResponseHeaders(status, out.length);

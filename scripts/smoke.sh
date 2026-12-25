@@ -49,7 +49,13 @@ check "chat as fan"         201 "$(code -X POST "${AUTH[@]}" -H 'Content-Type: a
 check "chat, blocked word"  422 "$(code -X POST "${AUTH[@]}" -H 'Content-Type: application/json' -d '{"text":"umpire is a chutiya"}' "$H/api/matches/demo/chat")"
 check "chat, no login"      401 "$(code -X POST -H 'Content-Type: application/json' -d '{"text":"hi"}' "$H/api/matches/demo/chat")"
 check "chat history"        200 "$(code "$H/api/matches/demo/chat?limit=5")"
-check "ask, no login"       200 "$(code -X POST -H 'Content-Type: application/json' -d '{"question":"What is the score?"}' "$H/api/matches/demo/ask")"
+ASK_BODY='{"question":"What is the score?"}'
+ASK=$(curl -s -m 15 -X POST -H 'Content-Type: application/json' -d "$ASK_BODY" "$H/api/matches/demo/ask")
+case "$ASK" in
+  *"Ask is busy"*) check "ask, no login" "an answer" "busy: every AI model failed, run ai-check.sh" ;;
+  *'"answer"'*)    check "ask, no login" "an answer" "an answer" ;;
+  *)               check "ask, no login" "an answer" "${ASK:-nothing}" ;;
+esac
 check "ask, empty question" 400 "$(code -X POST -H 'Content-Type: application/json' -d '{"question":"  "}' "$H/api/matches/demo/ask")"
 
 echo "----"; echo "$pass passed, $fail failed"

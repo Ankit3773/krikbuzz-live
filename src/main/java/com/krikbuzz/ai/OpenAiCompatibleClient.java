@@ -1,6 +1,5 @@
 package com.krikbuzz.ai;
 
-import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -10,6 +9,10 @@ import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
@@ -77,22 +80,26 @@ public class OpenAiCompatibleClient {
 			body.put("reasoning_effort", reasoningEffort);
 		}
 		HttpRequest request = HttpRequest.newBuilder(URI.create(baseUrl + "/chat/completions"))
-			.timeout(timeout)
 			.header("Content-Type", "application/json")
 			.header("Authorization", "Bearer " + apiKey)
 			.POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body)))
 			.build();
+		// The limit covers the whole answer. HttpRequest.timeout() alone stops counting once the headers arrive.
+		CompletableFuture<HttpResponse<String>> call = http.sendAsync(request, HttpResponse.BodyHandlers.ofString());
 		HttpResponse<String> response;
 		try {
-			response = http.send(request, HttpResponse.BodyHandlers.ofString());
+			response = call.get(timeout.toMillis(), TimeUnit.MILLISECONDS);
 		}
-		catch (HttpTimeoutException e) {
+		catch (TimeoutException e) {
+			call.cancel(true);
 			throw new LlmCallException("timeout");
 		}
-		catch (IOException e) {
-			throw new LlmCallException("io: " + e.getClass().getSimpleName());
+		catch (ExecutionException e) {
+			throw new LlmCallException(e.getCause() instanceof HttpTimeoutException ? "timeout"
+					: "io: " + e.getCause().getClass().getSimpleName());
 		}
 		catch (InterruptedException e) {
+			call.cancel(true);
 			Thread.currentThread().interrupt();
 			throw new LlmCallException("interrupted");
 		}

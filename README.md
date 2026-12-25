@@ -134,6 +134,8 @@ Every error is `application/problem+json` with a `detail` you can show to a pers
 |---|---|
 | Unit and integration tests, on a real PostgreSQL in Docker | `./mvnw verify` |
 | 21 checks on the live site | `./scripts/smoke.sh` |
+| Breaks three key lines on purpose; their tests must fail | `./scripts/mutation-check.sh` |
+| Whether each AI model answers, from the server | `ssh azureuser@HOST 'sudo bash -s' < scripts/ai-check.sh` |
 | 50 fans for 2 minutes, then 10 of them drop and reconnect | `cd scripts && npm install && node ws-load.mjs wss://HOST` |
 
 Load test on the live site, 23 Dec: 50 fans, 47 balls, none missed, none twice. The last fan got each ball at most 60 ms after the first. All 10 reconnects were complete.

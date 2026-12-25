@@ -22,7 +22,7 @@
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html { scroll-padding-top: 210px; -webkit-text-size-adjust: 100%; }
+html { scroll-padding-top: 232px; -webkit-text-size-adjust: 100%; }
 body { margin: 0; font: 400 1rem/1.45 var(--font); background: var(--page); color: var(--ink); }
 h1, h2, p, ol, ul { margin: 0; padding: 0; }
 ol, ul { list-style: none; }
@@ -42,6 +42,7 @@ h1 { font-size: 1.1rem; font-weight: 800; letter-spacing: -.01em; white-space: n
 /* The board */
 .board { position: sticky; top: 0; z-index: 2; background: var(--board); color: #fff; padding: 12px 0; }
 .board .dim { color: var(--board-dim); }
+.sim { margin-bottom: 2px; font-size: .85rem; color: var(--board-dim); }
 .board-top { display: flex; justify-content: space-between; gap: 12px; font-size: .95rem; font-weight: 600; }
 .board-top .dim { font-weight: 400; white-space: nowrap; }
 .board-main { display: flex; align-items: center; gap: 16px; margin-top: 6px; font-variant-numeric: tabular-nums; }
