@@ -63,8 +63,12 @@ class AskApiTest extends LiveMatchTestBase {
 	}
 
 	@Test
-	void noLlmMeansBusy() throws Exception {
-		assertThat(answer("What is the score?")).isEqualTo(AskService.BUSY);
+	void withoutAnLlmCommonQuestionsAreAnsweredFromTheFactsAndTheRestIsBusy() throws Exception {
+		Map<String, Object> last = jdbc.queryForMap("SELECT team_runs, team_wickets FROM balls ORDER BY seq DESC LIMIT 1");
+
+		assertThat(answer("What is the score?")).contains(" are " + last.get("team_runs") + "/" + last.get("team_wickets") + " after ");
+		assertThat(answer("Who will win?")).isEqualTo(AskService.REFUSAL);
+		assertThat(answer("Which team is batting?")).isEqualTo(AskService.BUSY);
 	}
 
 	@Test

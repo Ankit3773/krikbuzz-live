@@ -33,6 +33,7 @@ krikbuzz:
       general-model: ${LLM_GENERAL_MODEL:}
       reasoning-effort: minimal
       daily-budget: 450
+      commentary-daily-budget: ${LLM_COMMENTARY_BUDGET:360}
     groq:
       base-url: https://api.groq.com/openai/v1
       api-key: ${GROQ_API_KEY:}

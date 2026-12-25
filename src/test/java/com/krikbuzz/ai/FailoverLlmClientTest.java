@@ -144,15 +144,22 @@ class FailoverLlmClientTest {
 	}
 
 	@Test
-	void commentaryLeavesPartOfTheDailyBudgetForAsk() {
-		LlmClient llm = client("g-key", "q-key", 5, "commentary-model"); // one model for everything
+	void commentaryStopsAtItsOwnLimitAndLeavesTheRestForAsk() {
+		LlmClient llm = client("g-key", "q-key", 3, "commentary-model"); // one model for everything; commentary may use 2
 
-		for (int i = 0; i < 4; i++) {
-			assertThat(llm.complete(LlmJob.COMMENTARY, "sys", "user")).contains("from-gemini");
-		}
-		assertThat(llm.complete(LlmJob.COMMENTARY, "sys", "user")).contains("from-groq");
+		assertThat(llm.complete(LlmJob.COMMENTARY, "sys", "user")).contains("from-gemini");
+		assertThat(llm.complete(LlmJob.COMMENTARY, "sys", "user")).contains("from-gemini");
+		assertThat(llm.complete(LlmJob.COMMENTARY, "sys", "user")).isEmpty();
 		assertThat(llm.complete(LlmJob.ASK, "sys", "user")).contains("from-gemini");
 		assertThat(llm.complete(LlmJob.ASK, "sys", "user")).contains("from-groq");
+	}
+
+	@Test
+	void commentaryNeverUsesGroqsFewCalls() {
+		geminiStatus = 429;
+
+		assertThat(client("g-key", "q-key", 10).complete(LlmJob.COMMENTARY, "sys", "user")).isEmpty();
+		assertThat(groqBodies).isEmpty();
 	}
 
 	private LlmClient client(String geminiKey, String groqKey, int budget) {
@@ -162,7 +169,7 @@ class FailoverLlmClientTest {
 	private LlmClient client(String geminiKey, String groqKey, int budget, String generalModel) {
 		String base = "http://127.0.0.1:" + server.getAddress().getPort();
 		KrikbuzzProperties props = new KrikbuzzProperties(null, null, null, new KrikbuzzProperties.Ai(
-				new KrikbuzzProperties.Ai.Gemini(base + "/gemini", geminiKey, "commentary-model", generalModel, "minimal", budget),
+				new KrikbuzzProperties.Ai.Gemini(base + "/gemini", geminiKey, "commentary-model", generalModel, "minimal", budget, 2),
 				new KrikbuzzProperties.Ai.Groq(base + "/groq", groqKey, "groq-model", "low")));
 		return new FailoverLlmClient(props, JsonMapper.builder().build(), Clock.systemUTC());
 	}

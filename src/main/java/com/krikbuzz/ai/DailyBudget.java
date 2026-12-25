@@ -29,18 +29,18 @@ public class DailyBudget {
 
 	/** Takes one call from today's budget for this model; false if today's budget is used up. */
 	public boolean tryAcquire(String model) {
-		return tryAcquire(model, 1);
+		return tryAcquire(model, limitPerModel);
 	}
 
-	/** The same, but false once this share of the budget (0 to 1) is used, whoever used it. */
-	public synchronized boolean tryAcquire(String model, double share) {
+	/** The same with another limit. The count is per model, whoever made the calls. */
+	public synchronized boolean tryAcquire(String model, int limit) {
 		LocalDate today = LocalDate.now(clock.withZone(QUOTA_ZONE));
 		if (!today.equals(day.get(model))) {
 			day.put(model, today);
 			used.put(model, 0);
 		}
 		int count = used.get(model);
-		if (count >= limitPerModel * share) {
+		if (count >= limit) {
 			return false;
 		}
 		used.put(model, count + 1);

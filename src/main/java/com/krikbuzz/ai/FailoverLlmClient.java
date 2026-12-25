@@ -19,6 +19,7 @@ import tools.jackson.databind.json.JsonMapper;
  * provider with no key or model is skipped; Gemini is skipped once today's budget for that model is spent.
  * The job's timeout covers the whole call, failover included. While another provider is waiting, a call may
  * use at most half of the time left, so a provider that hangs can't use up the backup's turn.
+ * Commentary never uses Groq: it runs all day, and Groq's 100 free calls a day are kept for Ask and chat.
  * Never throws; logs never include a key.
  */
 @Component
@@ -35,25 +36,25 @@ public class FailoverLlmClient implements LlmClient {
 
 	}
 
-	/** Commentary runs all day and Ask doesn't: it must leave a fifth of the day's calls for Ask and chat. */
-	private static final double COMMENTARY_SHARE = 0.8;
-
 	private final List<Provider> providers = new ArrayList<>();
 
 	private final DailyBudget budget;
+
+	private final int commentaryBudget;
 
 	public FailoverLlmClient(KrikbuzzProperties props, JsonMapper json, Clock clock) {
 		KrikbuzzProperties.Ai ai = props.ai();
 		KrikbuzzProperties.Ai.Gemini g = ai == null ? null : ai.gemini();
 		KrikbuzzProperties.Ai.Groq q = ai == null ? null : ai.groq();
 		this.budget = new DailyBudget(clock, g == null ? 0 : g.dailyBudget());
+		this.commentaryBudget = g == null ? 0 : g.commentaryDailyBudget();
 		if (g != null && present(g.apiKey())) {
 			providers.add(new Provider(new OpenAiCompatibleClient("gemini", g.baseUrl(), g.apiKey(), g.reasoningEffort(), json),
 					g.commentaryModel(), g.generalModel(), true));
 		}
 		if (q != null && present(q.apiKey()) && present(q.model())) {
 			providers.add(new Provider(new OpenAiCompatibleClient("groq", q.baseUrl(), q.apiKey(), q.reasoningEffort(), json),
-					q.model(), q.model(), false));
+					null, q.model(), false));
 		}
 		log.info("LLM providers configured: {}", providers.stream().map((p) -> p.client().name()).toList());
 	}
@@ -67,8 +68,8 @@ public class FailoverLlmClient implements LlmClient {
 			if (!present(model)) {
 				continue;
 			}
-			if (p.budgeted() && !budget.tryAcquire(model, job == LlmJob.COMMENTARY ? COMMENTARY_SHARE : 1)) {
-				log.info("llm provider={} job={} skipped: daily budget used", p.client().name(), job);
+			if (p.budgeted() && !(job == LlmJob.COMMENTARY ? budget.tryAcquire(model, commentaryBudget) : budget.tryAcquire(model))) {
+				log.info("llm provider={} model={} job={} skipped: daily budget used", p.client().name(), model, job);
 				continue;
 			}
 			long left = deadline - System.nanoTime();
@@ -76,16 +77,16 @@ public class FailoverLlmClient implements LlmClient {
 				log.warn("llm job={} out of time before provider={}", job, p.client().name());
 				break;
 			}
-			boolean last = i == providers.size() - 1;
+			boolean last = i == providers.size() - 1 || !present(providers.get(i + 1).modelFor(job));
 			Duration limit = Duration.ofNanos(last ? left : left / 2);
 			long start = System.nanoTime();
 			try {
 				String text = p.client().complete(model, job, system, user, limit);
-				log.info("llm provider={} job={} ok in {} ms", p.client().name(), job, (System.nanoTime() - start) / 1_000_000);
+				log.info("llm provider={} model={} job={} ok in {} ms", p.client().name(), model, job, (System.nanoTime() - start) / 1_000_000);
 				return Optional.of(text);
 			}
 			catch (OpenAiCompatibleClient.LlmCallException e) {
-				log.warn("llm provider={} job={} failed in {} ms: {}", p.client().name(), job,
+				log.warn("llm provider={} model={} job={} failed in {} ms: {}", p.client().name(), model, job,
 						(System.nanoTime() - start) / 1_000_000, e.getMessage());
 			}
 			catch (RuntimeException e) {

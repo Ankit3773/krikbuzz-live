@@ -143,9 +143,9 @@ The browser has its own safety net in `socket.js`:
 |---|---|
 | Commentary | The ball already has a template line. A good AI line replaces it |
 | Chat moderation | The word list decides alone |
-| Ask the match | "Ask is busy right now", never a guess |
+| Ask the match | Java answers the common questions (score, top scorer, best bowler, last 6 balls) from the same facts. Anything else: "Ask is busy right now", never a guess |
 
-**Commentary never delays a ball.** The simulator plans a whole over ahead, so one AI call covers the over, on a separate thread. It's skipped when nobody is watching.
+**Commentary never delays a ball.** The simulator plans a whole over ahead, so one AI call covers the over, on a separate thread. It's skipped when nobody is watching. A browser tab that has been hidden for a minute disconnects, so a forgotten tab doesn't count as watching.
 
 **Invented numbers are rejected.** `NumberGuard` checks every number in an AI line against that ball's data. One wrong number, and the ball keeps its template line.
 
@@ -160,7 +160,7 @@ The browser has its own safety net in `socket.js`:
 
 **Limits:** each job has one time limit covering every model it tries (2.5 s for moderation, 8 s for Ask and commentary). While another model is waiting, a call may use at most half of the time left. So if Gemini hangs, the backup still gets its turn.
 
-**Daily limit:** the app stops at 450 Gemini calls per model per day, before the free limit, and Groq takes over. Commentary stops at 360, so there are always calls left for Ask and chat.
+**Daily limits:** free AI calls run out, and commentary needs one every 15 seconds. So commentary has its own model and its own limit, and never uses Groq: Groq allows 100 free calls a day, and those are kept for Ask and chat. When commentary runs out, the feed shows template lines and Ask still works.
 
 ## 5. Trade-offs
 

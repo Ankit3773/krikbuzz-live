@@ -20,7 +20,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * "Ask the match": the LLM sees only the FACTS JSON and the question. Its answer is shown only if it
- * isn't NOT_IN_DATA and every number in it appears in FACTS or the question (NumberGuard).
+ * isn't NOT_IN_DATA and every number in it appears in FACTS or the question (NumberGuard). With no LLM, the
+ * common questions still get an answer, written by Java from the same FACTS (PlainAnswers).
  */
 @Service
 public class AskService {
@@ -70,12 +71,9 @@ public class AskService {
 		String safeQuestion = question.replace("<", "‹").replace(">", "›");
 		Optional<String> reply = llm.complete(LlmJob.ASK, SYSTEM_PROMPT,
 				"FACTS:\n" + factsJson + "\n\n<question>" + safeQuestion + "</question>");
-		if (reply.isEmpty()) {
-			return BUSY;
-		}
-		String text = reply.get().strip();
+		String text = reply.orElse("").strip();
 		if (text.isEmpty()) {
-			return BUSY;
+			return PlainAnswers.answer(question, facts).orElse(BUSY);
 		}
 		if (text.contains("NOT_IN_DATA")) {
 			return REFUSAL;

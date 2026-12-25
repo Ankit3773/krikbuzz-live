@@ -1,11 +1,13 @@
 // The live connection. It guarantees that every ball reaches onBall exactly once and in seq order:
 // - balls already seen are ignored (seq <= lastSeq);
 // - a gap (seq > lastSeq + 1) is filled over REST while newer balls wait in a queue;
-// - after any break it reconnects with since=lastSeq, and the server replays what was missed.
+// - after any break it reconnects with since=lastSeq, and the server replays what was missed;
+// - a tab that has been hidden for a minute disconnects, and catches up the same way when it's shown again.
 import { api, MATCH_ID } from './api.js';
 
 const RETRY_SECONDS = [1, 2, 4, 8, 10]; // then every 10 s
 const JITTER = 0.3; // ±30 %, so thousands of fans don't all reconnect in the same instant
+const HIDDEN_MS = 60000; // the server pays for AI commentary while anyone is connected, so a forgotten tab must leave
 const SILENCE_MS = 10000; // a ball comes every 2.5 s; 10 s of nothing means the connection is dead
 
 let lastSeq = 0;
@@ -14,6 +16,8 @@ let onBall = () => {};
 let onState = () => {};
 let socket = null;
 let retryTimer = 0;
+let hiddenTimer = 0;
+let paused = false;
 let attempt = 0;
 let lastHeard = 0;
 let filling = false;
@@ -26,9 +30,25 @@ export function startSocket(options) {
   setInterval(checkSilence, 2000);
   window.addEventListener('offline', () => lost());
   window.addEventListener('online', () => reconnectNow());
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && !isHealthy()) reconnectNow();
-  });
+  document.addEventListener('visibilitychange', onVisibility);
+  if (document.visibilityState === 'hidden') onVisibility(); // opened in a background tab
+}
+
+function onVisibility() {
+  clearTimeout(hiddenTimer);
+  if (document.visibilityState === 'hidden') {
+    hiddenTimer = setTimeout(pause, HIDDEN_MS);
+  } else {
+    paused = false;
+    if (!isHealthy()) reconnectNow();
+  }
+}
+
+/** Nobody is looking: disconnect, and don't try again until the tab is shown. */
+function pause() {
+  paused = true;
+  clearTimeout(retryTimer);
+  drop();
 }
 
 function connect() {
@@ -60,6 +80,7 @@ function drop() {
 
 function lost() {
   drop();
+  if (paused) return;
   onState('reconnecting');
   clearTimeout(retryTimer);
   const seconds = RETRY_SECONDS[Math.min(attempt, RETRY_SECONDS.length - 1)];
@@ -68,6 +89,7 @@ function lost() {
 }
 
 function reconnectNow() {
+  if (paused) return;
   attempt = 0;
   connect();
 }

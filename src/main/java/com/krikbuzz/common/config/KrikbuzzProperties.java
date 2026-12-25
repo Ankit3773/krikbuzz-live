@@ -26,7 +26,7 @@ public record KrikbuzzProperties(Jwt jwt, Simulator simulator, Hub hub, Ai ai) {
 
 		/** Gemini's OpenAI-compatible endpoint. The general model serves Ask and chat; both names may be the same model. */
 		public record Gemini(String baseUrl, String apiKey, String commentaryModel, String generalModel,
-				String reasoningEffort, int dailyBudget) {
+				String reasoningEffort, int dailyBudget, int commentaryDailyBudget) {
 		}
 
 		/** Fallback provider, used when Gemini fails, times out or is over budget. */

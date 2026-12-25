@@ -49,7 +49,8 @@ check "chat as fan"         201 "$(code -X POST "${AUTH[@]}" -H 'Content-Type: a
 check "chat, blocked word"  422 "$(code -X POST "${AUTH[@]}" -H 'Content-Type: application/json' -d '{"text":"umpire is a chutiya"}' "$H/api/matches/demo/chat")"
 check "chat, no login"      401 "$(code -X POST -H 'Content-Type: application/json' -d '{"text":"hi"}' "$H/api/matches/demo/chat")"
 check "chat history"        200 "$(code "$H/api/matches/demo/chat?limit=5")"
-ASK_BODY='{"question":"What is the score?"}'
+# This one needs the AI. The score, the top scorer and other common questions are answered even without it.
+ASK_BODY='{"question":"Which team is batting right now?"}'
 ASK=$(curl -s -m 15 -X POST -H 'Content-Type: application/json' -d "$ASK_BODY" "$H/api/matches/demo/ask")
 case "$ASK" in
   *"Ask is busy"*) check "ask, no login" "an answer" "busy: every AI model failed, run ai-check.sh" ;;

@@ -45,7 +45,7 @@ set -a; . ./.env; set +a
 ./mvnw spring-boot:run
 ```
 
-Open http://localhost:8080. The AI keys are optional: without them you get template commentary, word-list moderation, and Ask says it's busy.
+Open http://localhost:8080. The AI keys are optional: without them you get template commentary, word-list moderation, and Ask answers only common questions, such as the score.
 
 ## API
 

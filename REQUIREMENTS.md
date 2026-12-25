@@ -117,6 +117,6 @@ Final score = 50% project + 50% 20-minute AI walkthrough, ranked within the Buil
 - The demo match loops as cycles: seq never resets; balls older than the previous cycle aren't replayed; the leaderboard sums all cycles.
 - Simplified cricket: no free hits, byes, leg-byes or run-outs.
 - `/ask` and every GET are public; predictions and chat need a login.
-- Without the LLM: template commentary, blocklist-only moderation, and Ask refuses.
+- Without the LLM: template commentary, blocklist-only moderation, and Ask answers only the common questions.
 - Signup checks the email's format, not that the mailbox exists: the contract returns a token straight from signup, so there's no verification step.
 - Response shapes the contract didn't specify: `GET /api/matches` returns `{"matches":[...]}`; signup returns 201.
